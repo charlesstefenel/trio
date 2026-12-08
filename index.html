@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.anthropic.com https://api.openai.com https://api.github.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trio — atelier à trois voix</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -112,10 +113,39 @@ aside{position:sticky;top:0;height:100vh}@media(max-width:800px){aside{position:
  .act{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.act button,.act select{min-height:42px;padding:0 8px;width:100%}.act .note{grid-column:1/-1}.desk textarea{min-height:48px}}.cost{color:var(--mute);font-size:13px;font-weight:400;order:3;flex-basis:100%}
 .dir{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.dir.open{display:block}
 .msg.err{border-inline-start-color:#c0392b}
+.sumbox{border:1px dashed var(--line);border-radius:var(--r2);padding:8px 12px;background:var(--card)}.sumbox summary{cursor:pointer;font-weight:600;font-size:14px}.sumbox textarea{margin-top:4px;font-size:14px}
+.cut{margin-top:6px;padding:6px 10px;border-radius:var(--r1);background:light-dark(#fdeee9,#3a2622);font-size:13px}
+.who .acts button.resume{background:var(--acc);color:#fff;font-weight:600}
 .keys{display:grid;gap:2px}
 .ok{color:var(--gp);font-weight:600}.ko{color:#c0392b;font-weight:600}
 button.stop{background:#c0392b;color:#fff;border-color:transparent}
 select.mini{width:auto;min-height:44px}
+#expK button.on,#lPap button.on{background:var(--curtain);color:#fff;border-color:transparent}
+.livlist{display:grid;gap:0;max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r2);padding:0 8px}
+.livit{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.livit:last-child{border-bottom:0}
+.livit input{width:22px;height:22px;flex:none;padding:0}.livit .nm{flex:1;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis}.livit button{min-height:36px;min-width:40px;padding:0 8px}
+details.chfiche{margin-top:8px;border:1px solid var(--line);border-radius:var(--r2);padding:6px 10px}details.chfiche summary{cursor:pointer;font-weight:600}
+#printBox{display:none}
+@media print{
+ @page{size:A4;margin:0}
+ html{background:#fff!important}body{background:transparent!important}
+ body>*:not(#printBox){display:none!important}
+ #printBox{display:block}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .pbg{position:fixed;top:0;left:0;width:210mm;height:297mm;z-index:0}
+ .pt{position:relative;z-index:1;width:100%;border-collapse:collapse}.pt>thead>tr>td,.pt>tfoot>tr>td,.pt>tbody>tr>td{padding:0 25mm;border:0}
+ .psp1{height:45mm}.psp2{height:35mm}
+ .pdoc{font:10.5pt/1.45 Arial,Helvetica,sans-serif;color:#2b2f31}
+ .pdoc h1{font-size:16pt;line-height:1.25;color:var(--h1);margin:0 0 8pt}
+ .pdoc h2{font-size:12pt;color:var(--h2);margin:14pt 0 5pt;break-after:avoid}
+ .pdoc h3{font-size:11pt;margin:10pt 0 4pt;break-after:avoid}
+ .pdoc p{margin:0 0 6pt}.pdoc ul,.pdoc ol{margin:0 0 6pt;padding-left:16pt}.pdoc li{margin:0 0 2pt}
+ .pdoc hr{border:0;border-top:1px solid var(--h2);margin:8pt 0}
+ .pdoc table{width:100%;border-collapse:collapse;margin:4pt 0 9pt;font-size:9.5pt}
+ .pdoc th{background:var(--th);color:#fff;text-align:left}
+ .pdoc th,.pdoc td{border:1px solid #bfc5c8;padding:3pt 5pt;vertical-align:top}
+ .pdoc tr{break-inside:avoid}.pdoc tr.blank td{height:20pt}
+}
 </style>
 </head>
 <body>
@@ -123,6 +153,7 @@ select.mini{width:auto;min-height:44px}
 <aside>
   <div><h1>TRIO</h1><span class="by">BY GROUPE STB</span><p>Toi à la baguette, Claude et ChatGPT au pupitre — en direct.</p></div>
   <button class="pri" id="newBtn" style="background:#fff;color:#12655b">+ Nouveau défi</button>
+  <button id="expressBtn" style="background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35)">+ Express chantier</button>
   <div class="list" id="list"></div>
   <div style="margin-top:auto;display:grid;gap:8px">
     <button id="memBtn" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Mémoire du trio</button>
@@ -215,10 +246,50 @@ select.mini{width:auto;min-height:44px}
   </ol>
   <label for="syTok">Jeton GitHub (reste sur cet appareil, n'est envoyé qu'à api.github.com)</label><input id="syTok" type="password" autocomplete="off" placeholder="github_pat_…">
   <label for="syRepo">Dépôt</label><input id="syRepo" autocomplete="off" spellcheck="false" placeholder="charlesstefenel/trio-donnees">
+  <label for="syPass">Phrase secrète de chiffrement — la même sur chaque appareil, à garder dans Dashlane</label><input id="syPass" type="password" autocomplete="new-password" placeholder="ex. quatre mots au hasard">
+  <p class="note" style="margin:4px 0 0">Avec une phrase secrète, tout est chiffré (AES-256) sur l'appareil avant de partir vers GitHub : sans elle, le dépôt est illisible, même pour GitHub. Si tu la perds, la copie du dépôt est perdue ; celle de tes appareils reste. Les anciennes versions non chiffrées restent dans l'historique du dépôt : pour les effacer, crée un dépôt neuf et un nouveau jeton.</p>
   <p class="note" id="syRes" style="margin:8px 0 0"></p>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="syOff">Désactiver</button><button type="button" class="ghost" data-close>Fermer</button><button class="pri">Enregistrer et synchroniser</button></div>
 </form></dialog>
 
+<dialog id="dEco"><div class="dlg">
+  <h3>Envoi coûteux</h3>
+  <p id="ecoTxt" style="margin:0"></p>
+  <p class="note" style="margin:6px 0 0">Le mode Éco passe ce défi sur Claude Sonnet et GPT-5 mini, en réponses courtes. Tu peux aussi décocher les documents inutiles. Tu peux quitter le mode Éco à tout moment avec le bouton « Éco ✓ » du défi.</p>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="ecoNo">Annuler</button><button type="button" id="ecoAll">Envoyer quand même</button><button type="button" class="pri" id="ecoGo">Passer en Éco</button></div>
+</div></dialog>
+
+<dialog id="dExp"><form class="dlg" id="fExp">
+  <h3>Express chantier</h3>
+  <p class="note" style="margin:0">Claude rédige, ChatGPT relit, Claude livre la version finale, puis tu l'exportes au papier en-tête. Plafond : 1 $ par document.</p>
+  <div class="chips" id="expK" style="margin-top:8px"></div>
+  <label for="xCh">Chantier</label><select id="xCh"></select>
+  <details class="chfiche" id="xNew"><summary>Fiche du chantier</summary>
+    <label for="xNom">Nom du chantier</label><input id="xNom" maxlength="80">
+    <label for="xAdr">Adresse</label><input id="xAdr" maxlength="160">
+    <label for="xMoa">Maître d'ouvrage</label><input id="xMoa" maxlength="120">
+    <label for="xAff">N° d'affaire</label><input id="xAff" maxlength="40">
+    <label for="xMarque">Papier en-tête par défaut</label><select id="xMarque"><option value="stb">Groupe STB</option><option value="etb">ETB</option></select>
+  </details>
+  <label for="xDest">Destinataire</label><input id="xDest" maxlength="160">
+  <label for="xDate">Date</label><input id="xDate" type="date">
+  <label for="xFaits">Faits, notes, constats (la dictée de l'iPhone marche ici)</label><textarea id="xFaits" rows="7" required></textarea>
+  <label for="xSign">Rédacteur / signataire</label><input id="xSign" maxlength="120" placeholder="Prénom Nom, fonction">
+  <label for="xPh">Photos (facultatif ; la position GPS est retirée)</label><input id="xPh" type="file" accept="image/*" multiple>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Annuler</button><button class="pri">Rédiger</button></div>
+</form></dialog>
+
+<dialog id="dLiv"><form class="dlg" id="fLiv">
+  <h3>Livrable</h3>
+  <p class="note" style="margin:0">Assemble les messages retenus ★ dans un document au papier en-tête du groupe, en Word ou en PDF.</p>
+  <label for="lTitle">Titre du document</label><input id="lTitle" maxlength="160">
+  <label>Papier en-tête</label><div class="chips" id="lPap"><button type="button" data-p="stb">Groupe STB</button><button type="button" data-p="etb">ETB</button></div>
+  <label>Contenu — coche et ordonne les parties</label><div id="lList" class="livlist"></div>
+  <p class="note" id="lRes" style="margin:6px 0 0"></p>
+  <div class="row" style="margin-top:14px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="ghost" data-close>Fermer</button><button type="button" id="lCopy">Copier le texte</button><button type="button" id="lPdf">PDF</button><button type="button" id="lShare" hidden>Partager (Word)</button><button type="button" class="pri" id="lDocx">Word</button></div>
+</form></dialog>
+
+<div id="printBox" aria-hidden="true"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -257,7 +328,11 @@ const PRICES={'claude-opus-5-5':[4,20],'claude-opus-5':[5,25],'claude-sonnet-5-5
 const PRICES_FOR=m=>{m=(m||'').toLowerCase();const k=Object.keys(PRICES).sort((a,b)=>b.length-a.length).find(k=>m===k||m.startsWith(k+'-2'));return k?PRICES[k]:null};
 const parseP=t=>{const n=(t||'').replace(/,/g,'.').match(/\d+(?:\.\d+)?/g);return n&&n.length>=2?[+n[0],+n[1]]:null};
 const priceOf=who=>who==='claude'?(parseP(CFG.pCl)||PRICES_FOR(CFG.mCl)):(parseP(CFG.pGp)||PRICES_FOR(CFG.mGp));
-function costOf(who,u){const p=priceOf(who);return {in:u.in||0,out:u.out||0,model:who==='claude'?CFG.mCl:CFG.mGp,usd:p?((u.inEq??u.in??0)*p[0]+(u.out||0)*p[1])/1e6:null}}
+const ECO={claude:'claude-sonnet-5-5',chatgpt:'gpt-5-mini'};
+const mdl=(who,s)=>s&&s.eco?ECO[who]:(who==='claude'?CFG.mCl:CFG.mGp);
+const priceM=(who,model)=>!model||model===(who==='claude'?CFG.mCl:CFG.mGp)?priceOf(who):PRICES_FOR(model);
+const readF=m=>/^claude-(opus|sonnet)-5-5/.test(m||'')?0.05:0.1;
+function costOf(who,u){const model=u.model||(who==='claude'?CFG.mCl:CFG.mGp),p=priceM(who,model);return {in:u.in||0,out:u.out||0,model,usd:p?((u.inEq??u.in??0)*p[0]+(u.out||0)*p[1])/1e6:null}}
 const fmtTok=n=>Number(n||0).toLocaleString('fr-FR');
 const usd=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:v<1?3:2,maximumFractionDigits:v<1?3:2})+'\u00a0$';
 const sumCost=list=>{let t=0,unk=false;for(const m of list)if(m.cost){if(m.cost.usd==null)unk=true;else t+=m.cost.usd}return {t,unk}};
@@ -272,7 +347,7 @@ function md(t){
   const close=()=>{if(list){h+='</'+list+'>';list=''}if(tb){h+='<div class="tbl"><table>'+tb.map((r,i)=>'<tr>'+r.map(c=>i?'<td>'+inl(c)+'</td>':'<th>'+inl(c)+'</th>').join('')+'</tr>').join('')+'</table></div>';tb=null}};
   for(const l of lines){
     const tr=l.trim();
-    if(/^\|.*\|$/.test(tr)){if(list){h+='</'+list+'>';list=''}if(/^\|[\s:|-]+\|$/.test(tr))continue;(tb=tb||[]).push(tr.slice(1,-1).split('|').map(c=>c.trim()));continue}
+    if(/^\|.*\|$/.test(tr)){if(list){h+='</'+list+'>';list=''}if(/^\|[\s:|-]+\|$/.test(tr)&&tr.includes('-'))continue;(tb=tb||[]).push(tr.slice(1,-1).split('|').map(c=>c.trim()));continue}
     if(tb)close();
     const ul=l.match(/^\s*[-*•]\s+(.*)/),ol=l.match(/^\s*\d+[.)]\s+(.*)/);
     if(ul||ol){const k=ul?'ul':'ol';if(list!==k){close();h+='<'+k+'>';list=k}h+='<li>'+inl((ul||ol)[1])+'</li>';continue}
@@ -330,19 +405,19 @@ async function callClaude(system,user,onText,signal,u={}){
   }
 }
 async function claudeOnce(system,user,onText,signal,u,effort){
-  const body={model:CFG.mCl,max_tokens:16000,system,messages:[{role:'user',content:partsCl(user,u.att,u.tr)}],stream:true};
+  const model=u.model||CFG.mCl;const body={model,max_tokens:16000,system,messages:[{role:'user',content:partsCl(user,u.att,u.tr)}],stream:true};
   if(u.tools)body.tools=u.tools;
-  if(claudeNew(CFG.mCl)){body.thinking={type:'adaptive',display:'summarized'};if(effort&&effort!=='auto')body.output_config={effort}}
+  if(claudeNew(model)){body.thinking={type:'adaptive',display:'summarized'};if(effort&&effort!=='auto')body.output_config={effort}}
   const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':CFG.kCl,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify(body)});
   if(!res.ok)throw await apiErr(res,'Claude');
-  let t='',th=0;await readSSE(res,d=>{if(d.type==='message_start'){const x=d.message?.usage||{};u.in=(x.input_tokens||0)+(x.cache_creation_input_tokens||0)+(x.cache_read_input_tokens||0);u.inEq=(x.input_tokens||0)+1.25*(x.cache_creation_input_tokens||0)+0.1*(x.cache_read_input_tokens||0);u.out=x.output_tokens||0}if(d.type==='message_delta'&&d.usage?.output_tokens!=null)u.out=d.usage.output_tokens;if(d.type==='content_block_delta'&&d.delta?.type==='thinking_delta'){th+=(d.delta.thinking||'').length;u.think?.(th)}if(d.type==='content_block_delta'&&d.delta?.type==='text_delta'){t+=d.delta.text;onText(t)}if(d.type==='error')throw new Error('Claude : '+(d.error?.message||'erreur'))});return t;
+  let t='',th=0;await readSSE(res,d=>{if(d.type==='message_start'){const x=d.message?.usage||{};u.in=(x.input_tokens||0)+(x.cache_creation_input_tokens||0)+(x.cache_read_input_tokens||0);const cc=x.cache_creation||{},c1=cc.ephemeral_1h_input_tokens||0,c5=cc.ephemeral_5m_input_tokens??Math.max(0,(x.cache_creation_input_tokens||0)-c1);u.inEq=(x.input_tokens||0)+1.25*c5+2*c1+readF(model)*(x.cache_read_input_tokens||0);u.out=x.output_tokens||0}if(d.type==='message_delta'&&d.usage?.output_tokens!=null)u.out=d.usage.output_tokens;if(d.type==='content_block_delta'&&d.delta?.type==='thinking_delta'){th+=(d.delta.thinking||'').length;u.think?.(th)}if(d.type==='content_block_delta'&&d.delta?.type==='text_delta'){t+=d.delta.text;onText(t)}if(d.type==='error')throw new Error('Claude : '+(d.error?.message||'erreur'))});return t;
 }
 const reasoning=m=>/^(gpt-5|o\d)/.test(m);
 async function gptOnce(system,user,onText,signal,stream,effort,u={}){
-  const body={model:CFG.mGp,messages:[{role:'system',content:system},{role:'user',content:partsGp(user,u.att)}],stream};
+  const model=u.model||CFG.mGp;const body={model,messages:[{role:'system',content:system},{role:'user',content:partsGp(user,u.att)}],stream};
   if(stream)body.stream_options={include_usage:true};
-  if(reasoning(CFG.mGp)&&effort&&effort!=='auto')body.reasoning_effort=effort;
+  if(reasoning(model)&&effort&&effort!=='auto')body.reasoning_effort=effort;
   const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+CFG.kGp},body:JSON.stringify(body)});
   if(!res.ok)throw await apiErr(res,'ChatGPT');
   const gu=x=>{if(x){u.in=x.prompt_tokens||0;const c=x.prompt_tokens_details?.cached_tokens||0;u.inEq=u.in-c+0.1*c;u.out=x.completion_tokens||0}};
@@ -360,64 +435,115 @@ async function callGpt(system,user,onText,signal,u={}){
     const verif=/verif|stream/i.test(msg)&&/organization|organisation/i.test(msg);
     if(!net&&!verif)throw e;
     onText('');
-    return await gptOnce(system,user,on,signal,false,reasoning(CFG.mGp)?'minimal':CFG.eGp,u);
+    return await gptOnce(system,user,on,signal,false,reasoning(u.model||CFG.mGp)?'minimal':CFG.eGp,u);
   }
 }
 
+/* ---------- résumé des longs débats ---------- */
+const SUM_MIN=8,SUM_KEEP=4,SUM_MODEL='claude-haiku-5-5';
+function ctxOf(s,upto){const all=trMsgs(s,upto);
+  const k=s.sum&&all.length>SUM_MIN?all.findIndex(m=>m.id===s.sumTo):-1;
+  if(k<0)return {items:all.map(trItem),n:0};
+  return {items:[`[État du débat : résumé des ${k+1} premiers messages${s.sumEd?', relu par le chef':''}]\n${s.sum}`,...all.filter((m,i)=>i>k||m.star||m.who==='chef').map(trItem)],n:k+1}}
+async function ensureSum(s){const all=trMsgs(s);if(all.length<=SUM_MIN||!CFG.kCl)return;
+  const old=all.slice(0,-SUM_KEEP),k=old.findIndex(m=>m.id===s.sumTo);
+  if(s.sum&&k>=0&&old.length-1-k<SUM_KEEP)return;
+  const add=s.sum&&k>=0?old.slice(k+1):old;
+  const h=$('#hint');if(h)h.textContent='Mise à jour du résumé du débat…';
+  const u={in:0,out:0,model:SUM_MODEL};
+  try{const t=await claudeOnce('Tu tiens le procès-verbal d’un atelier où un chef d’orchestre humain dirige un échange entre Claude et ChatGPT. Tu es fidèle, factuel et concis.',
+      (s.sum&&k>=0?'État du débat actuel :\n'+s.sum+'\n\n':'')+'Échanges à intégrer :\n\n'+add.map(trItem).join('\n\n')+`\n\nSujet : ${s.title}\nObjectif : ${s.goal||'(non précisé)'}\n\nRédige le nouvel « état du débat » en 300 mots au plus : position de Claude, position de ChatGPT, points d’accord, désaccords, décisions et consignes du chef, idées retenues (★). Garde les chiffres et les noms. Pas d’introduction.`,
+      ()=>{},ctrl?.signal||new AbortController().signal,u,'low');
+    if(t.trim()){s.sum=t.trim();s.sumTo=old[old.length-1].id;delete s.sumEd}}
+  catch(e){if(e.name==='AbortError')throw e}
+  finally{if(u.in||u.out){const c=costOf('claude',u);if(c.usd)s.extra=(s.extra||0)+c.usd}save(s);renderThread()}}
+
+/* ---------- alerte de coût avant envoi ---------- */
+const ECO_ALERT=0.5;
+function estimate(s,plan){const ctx=ctxOf(s).items.join('\n\n').length/4,docs=(s.docs||[]).filter(d=>d.on&&!d.busy).reduce((a,d)=>a+(d.tok||0),0);
+  let tot=0,c=ctx;const seen={},out=(LEN[s.len]||LEN.normal)[0]*1.7;
+  for(const [who] of plan){const p=priceM(who,mdl(who,s));if(!p)continue;const inT=2500+c+docs*(seen[who]?0.1:1);seen[who]=1;
+    tot+=(inT*p[0]+out*(who==='claude'?3:2)*p[1])/1e6;c+=out}
+  return tot}
+function ecoCheck(s,plan,limit=ECO_ALERT){const est=estimate(s,plan);if(est<=limit||s.ecoOk)return Promise.resolve(true);
+  return new Promise(res=>{const d=$('#dEco');
+    $('#ecoTxt').textContent=`Cet envoi (${plan.length} prise${plan.length>1?'s':''} de parole) coûtera environ ${usd(est)}, au-dessus de ton seuil de ${usd2(limit)}.`;
+    $('#ecoGo').hidden=!!s.eco;
+    const end=v=>{d.onclose=null;d.close();res(v)};
+    $('#ecoGo').onclick=()=>{setEco(s,true);toast(`Mode Éco : environ ${usd(estimate(s,plan))}`);end(true)};
+    $('#ecoAll').onclick=()=>{s.ecoOk=1;save(s);end(true)};
+    $('#ecoNo').onclick=()=>end(false);d.onclose=()=>res(false);d.showModal()})}
+function setEco(s,on){if(on&&!s.eco){s.eco=1;s.lenEco=s.len;s.len='court'}else if(!on&&s.eco){delete s.eco;s.len=s.lenEco||s.len;delete s.lenEco}save(s);render()}
+
 /* ---------- un tour de parole ---------- */
-async function speak(who,dir,upto){
+const RESUME=t=>`\n\nTa réponse à cette consigne a été coupée en cours de route (réseau ou écran verrouillé). Voici ce que tu avais déjà écrit :\n<debut>\n${t}\n</debut>\nÉcris uniquement la suite, en reprenant exactement là où le texte s'arrête, même au milieu d'une phrase. Ne répète rien et ne résume pas ce qui précède.`;
+const isNet=e=>e instanceof TypeError||/Failed to fetch|NetworkError|Load failed|network/i.test(String(e?.message||e));
+async function speak(who,dir,upto,cont){
   const s=S_();if(!s)return false;
-  const m={id:uid(),at:Date.now(),who,text:'',dir,star:false,pending:true};
-  const sys=brief(s,who),um=userMsg(s,dir,upto),trl=trMsgs(s,upto).map(trItem);
-  if(upto!=null)m.blind=true;
-  s.msgs.push(m);renderThread();renderList();scrollEnd();
-  const u={in:0,out:0,think:(n,retry)=>{if(m.text)return;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=`<p><i>${retry?'Connexion coupée, Claude reprend avec une réflexion plus courte…':`Claude réfléchit… (${fmtTok(n)} caractères de réflexion)`}</i></p>`}};
+  let m=cont;const base=cont?cont.text:'';
+  if(m){m.pending=true;delete m.cut;delete m.err}else{m={id:uid(),at:Date.now(),who,text:'',dir,star:false,pending:true};if(upto!=null)m.blind=true;s.msgs.push(m)}
+  const ctx=ctxOf(s,upto),tail='Consigne du chef pour ce tour : '+(dir||'Donne ta contribution.')+(cont?RESUME(base):'');
+  const sys=brief(s,who),um=(ctx.items.length?'Transcription de la séance :\n\n'+ctx.items.join('\n\n')+'\n\n':'')+tail;
+  renderThread();renderList();scrollEnd();
+  const u={in:0,out:0,model:mdl(who,s),think:(n,retry)=>{if(m.text)return;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=`<p><i>${retry?'Connexion coupée, Claude reprend avec une réflexion plus courte…':`Claude réfléchit… (${fmtTok(n)} caractères de réflexion)`}</i></p>`}};
   try{u.att=await loadDocs(s)}catch{u.att=[]}
-  if(trl.length)u.tr={items:trl,tail:'Consigne du chef pour ce tour : '+(dir||'Donne ta contribution.')};
+  if(ctx.items.length)u.tr={items:ctx.items,tail};
+  let last=0;const keep=()=>{if(Date.now()-last>1000){last=Date.now();ls.set('trio.sessions',S)}};
+  const prev=m.cost;
   try{
     const fn=who==='claude'?callClaude:callGpt;
-    try{m.text=await fn(sys,um,t=>{m.text=t;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=md(t)},ctrl.signal,u)}
-    finally{if(u.in||u.out)m.cost=costOf(who,u);lastUsd=m.cost?.usd||0}
+    try{const t=await fn(sys,um,t=>{m.text=base+t;keep();const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=md(m.text)},ctrl.signal,u);m.text=base+t}
+    finally{if(u.in||u.out){const c=costOf(who,u);m.cost=prev?{in:prev.in+c.in,out:prev.out+c.out,model:c.model,usd:prev.usd!=null&&c.usd!=null?prev.usd+c.usd:null}:c;lastUsd=c.usd||0}else lastUsd=0}
     if(!m.text.trim())throw new Error(NAMES[who]+' : réponse vide');
-    delete m.pending;save(s);renderThread();return true;
+    delete m.pending;delete m.retry;save(s);renderThread();return true;
   }catch(e){
     delete m.pending;
     if(e.name==='AbortError'){if(!m.text)s.msgs.splice(s.msgs.indexOf(m),1);else m.text+='\n\n(interrompu par le chef)'}
-    else{const net=/Failed to fetch|NetworkError|Load failed/i.test(String(e.message||e));
-      const msg=net?`${NAMES[who]} : la connexion a été coupée (réseau, écran verrouillé ou réflexion trop longue). Réessaie, ou baisse la « Réflexion ${NAMES[who]} » dans Clés et modèles.`:(e.message||String(e));
-      if(!m.text){m.err=true;m.text=msg}else m.text+='\n\n('+msg+')';
-      m.retry={who,dir};}
+    else if(m.text&&isNet(e)){m.cut=true;m.retry={who,dir,upto}}
+    else{const net=isNet(e);
+      const msg=net?`${NAMES[who]} : la connexion a été coupée avant le début de la réponse (réseau ou écran verrouillé). Trio la renverra au retour du réseau, ou touche Réessayer.`:(e.message||String(e));
+      if(!m.text){m.err=true;m.net=net;m.text=msg}else m.text+='\n\n('+msg+')';
+      m.retry={who,dir,upto};}
     save(s);renderThread();return false;
   }
 }
 let lastUsd=0;
 const BUDGETS=[0,0.05,0.1,0.25,0.5,1,2,5];
 const usd2=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'\u00a0$';
-async function run(plan,budget=0){ // plan : [[who,dir,final?],...] ; budget en $ (0 = sans limite)
+async function run(plan,budget=0,opt={}){ // plan : [[who,dir,final?,aveugle?,idReprise?],...] ; budget en $ (0 = sans limite)
   if(busy)return;const s=S_();if(!s)return;
-  const inp=$('#dir').value.trim(),q=QUICK[quick][1];
-  if(inp&&!q){s.msgs.push({id:uid(),at:Date.now(),who:'chef',text:inp,star:false,dir:''});save(s)}
-  const dir0=[q,q?inp:''].filter(Boolean).join(' ')||(inp?'Réponds à la dernière intervention du chef.':'');
-  $('#dir').value='';draft();
+  let dir0='';
+  if(!opt.resume&&!opt.noInput){const inp=$('#dir').value.trim(),q=QUICK[quick][1];
+    if(inp&&!q){s.msgs.push({id:uid(),at:Date.now(),who:'chef',text:inp,star:false,dir:''});save(s)}
+    dir0=[q,q?inp:''].filter(Boolean).join(' ')||(inp?'Réponds à la dernière intervention du chef.':'');
+    $('#dir').value='';draft()}
+  if(!opt.resume&&!(await ecoCheck(s,plan,opt.limit)))return;
   busy=true;ctrl=new AbortController();setBusy();
   let wl=null;try{wl=await navigator.wakeLock?.request('screen')}catch{}
   const blindFrom=s.msgs.length;
-  let spent=0,maxStep=0,stopped='';
+  let spent=0,maxStep=0,stopped='',failed=false;
   const fin=plan.findIndex(x=>x[2]);
   for(let i=0;i<plan.length;i++){
     if(ctrl.signal.aborted)break;
-    const [who,dir,final,blind]=plan[i];
+    const [who,dir,final,blind,cid]=plan[i];
     if(budget&&!final&&i>0){ // garde de quoi payer ce tour et la synthèse finale
       const need=spent+maxStep*(fin>i?2:1);
       if(need>budget){stopped=`Budget de ${usd2(budget)} presque atteint`;if(fin>i){i=fin-1;continue}break}
     }
     $('#hint').textContent=`${NAMES[who]} a la parole (${i+1}/${plan.length})${budget?` · ${usd(spent)} / ${usd2(budget)}`:''}…`;
-    const ok=await speak(who,dir??dir0,blind?blindFrom:undefined);
+    if(!cid)await ensureSum(s);
+    const up=blind===true?blindFrom:(typeof blind==='number'?blind:undefined);
+    const ok=await speak(who,dir??dir0,up,cid?s.msgs.find(x=>x.id===cid):undefined);
     spent+=lastUsd;maxStep=Math.max(maxStep,lastUsd);
-    if(!ok)break;
+    if(!ok){const lm=s.msgs[s.msgs.length-1];
+      failed=true;if(!ctrl.signal.aborted&&lm&&(lm.cut||lm.net)){s.todo={plan:plan.slice(i+1).map(([w,d,f,b])=>[w,d??dir0,!!f,b===true?blindFrom:b]),budget:budget?Math.max(0.01,budget-spent):0};save(s)}
+      else{delete s.todo;save(s)}
+      break}
   }
+  if(!failed&&s.todo){delete s.todo;save(s)}
   try{await wl?.release()}catch{}
   busy=false;ctrl=null;setBusy();renderList();syncSoon(1500);
+  if(!failed&&opt.done)opt.done(s);
   if(stopped)toast(stopped+' : débat arrêté'+(fin>=0?' après la synthèse':'')+'.');
   if(budget&&$('#hint'))$('#hint').textContent=`Ce débat a coûté environ ${usd(spent)}.`;
 }
@@ -441,8 +567,8 @@ function render(){
     $('#startBtn').onclick=()=>openNew();$('#startKeys').onclick=openKeys;return;
   }
   $('#main').innerHTML=`
-  <div class="head"><div><h2>${esc(s.title)}</h2><div class="meta">${esc(s.mode)} · ${(LEN[s.len]||LEN.normal)[1]}${s.goal?' · Objectif : '+esc(s.goal):''} · ${esc(CFG.mCl)} × ${esc(CFG.mGp)}<br><span id="sCost">${costLine(s)}</span></div></div>
-   <div class="tools"><button id="tLearn">Mémoriser ce défi</button><button id="tEdit">Modifier</button><button id="tCopy">Copier le compte rendu</button><button id="tDel" class="ghost">Supprimer</button></div></div>
+  <div class="head"><div><h2>${esc(s.title)}</h2><div class="meta">${esc(s.mode)} · ${(LEN[s.len]||LEN.normal)[1]}${s.goal?' · Objectif : '+esc(s.goal):''} · ${esc(mdl('claude',s))} × ${esc(mdl('chatgpt',s))}<br><span id="sCost">${costLine(s)}</span></div></div>
+   <div class="tools"><button id="tLiv" class="pri" title="Exporter les messages retenus en Word ou PDF, au papier en-tête">Livrable</button><button id="tEco" title="Modèles économiques et réponses courtes pour ce défi">${s.eco?'Éco ✓':'Mode Éco'}</button><button id="tLearn">Mémoriser ce défi</button><button id="tEdit">Modifier</button><button id="tCopy">Copier le compte rendu</button><button id="tDel" class="ghost">Supprimer</button></div></div>
   <div class="score"><div class="fig"><svg id="svg" role="img" aria-label="Partition des prises de parole"></svg></div></div>
   <div class="roles"><div class="role"><b>Toi · chef</b>Tu fixes le cap, distribues la parole et tranches.</div><div class="role c"><b>Claude</b>${esc(s.cl)}</div><div class="role g"><b>ChatGPT</b>${esc(s.gp)}</div></div>
   <div class="docs" id="docs"></div>
@@ -458,12 +584,13 @@ function render(){
 }
 function renderThread(){
   const s=S_();if(!s||!$('#thread'))return;
-  $('#thread').innerHTML=s.msgs.length?s.msgs.map((m,i)=>`<div class="msg ${m.who}${m.star?' star':''}${m.err?' err':''}" id="m-${esc(m.id)}">
+  const nSum=s.sum?Math.max(0,trMsgs(s).findIndex(m=>m.id===s.sumTo)+1):0;
+  $('#thread').innerHTML=(nSum&&trMsgs(s).length>SUM_MIN?`<details class="sumbox"><summary>État du débat : résumé envoyé aux IA à la place des ${nSum} premiers messages${s.sumEd?' (modifié par toi)':''}</summary><p class="note">Les messages ★ et tes interventions restent envoyés en entier. Corrige le résumé si une nuance a été perdue.</p><textarea id="sumTxt" rows="8">${esc(s.sum)}</textarea><div class="row" style="justify-content:flex-end;margin-top:6px"><button data-a="sumsave">Enregistrer le résumé</button></div></details>`:'')+(s.msgs.length?s.msgs.map((m,i)=>`<div class="msg ${m.who}${m.star?' star':''}${m.err?' err':''}" id="m-${esc(m.id)}">
    <div class="who"><span class="n">${NAMES[m.who]}</span><span class="t">${new Date(m.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>${m.cost?`<span class="cost">${fmtTok(m.cost.in)} → ${fmtTok(m.cost.out)} tokens${m.cost.usd!=null?' · '+usd(m.cost.usd):''}</span>`:''}
-   <span class="acts">${m.err&&m.retry?`<button data-a="retry" data-i="${i}">Réessayer</button>`:''}${m.err?'':`<button data-a="star" data-i="${i}">${m.star?'★ retenu':'☆ retenir'}</button><button data-a="copy" data-i="${i}">Copier</button>`}<button data-a="del" data-i="${i}">Retirer</button></span></div>
+   <span class="acts">${m.cut&&!m.pending?`<button data-a="resume" data-i="${i}" class="resume">Reprendre</button>`:''}${m.err&&m.retry?`<button data-a="retry" data-i="${i}">Réessayer</button>`:''}${m.err?'':`<button data-a="star" data-i="${i}">${m.star?'★ retenu':'☆ retenir'}</button><button data-a="copy" data-i="${i}">Copier</button>`}<button data-a="del" data-i="${i}">Retirer</button></span></div>
    ${m.dir&&m.who!=='chef'?`<div class="dir">${m.blind?'À l\u2019aveugle · ':''}Consigne : ${esc(m.dir)}</div>`:''}
-   <div class="body">${m.pending&&!m.text?`<p><i>${NAMES[m.who]} réfléchit…</i></p>`:m.err?'<p class="ko">'+esc(m.text)+'</p>':md(m.text)}</div></div>`).join('')
-   :'<div class="empty">Le pupitre est prêt. Écris ta consigne en bas, puis donne la parole à Claude, à ChatGPT, aux deux, ou lance un débat automatique.</div>';
+   ${m.cut&&!m.pending?`<div class="cut">Interrompu${s.todo?.plan?.length?` · ${s.todo.plan.length} tour${s.todo.plan.length>1?'s':''} du débat en attente`:''} — touche « Reprendre » pour finir la réponse sans la repayer.</div>`:''}<div class="body">${m.pending&&!m.text?`<p><i>${NAMES[m.who]} réfléchit…</i></p>`:m.err?'<p class="ko">'+esc(m.text)+'</p>':md(m.text)}</div></div>`).join('')
+   :'<div class="empty">Le pupitre est prêt. Écris ta consigne en bas, puis donne la parole à Claude, à ChatGPT, aux deux, ou lance un débat automatique.</div>');
   drawScore();
 }
 function drawScore(){
@@ -516,13 +643,17 @@ function bindMain(){renderDocs();
   topBtn();
   $('#tDel').onclick=()=>{if($('#tDel').dataset.ok){(s.docs||[]).forEach(d=>idb.del(d.id).catch(()=>{}));DEL[s.id]=Date.now();ls.set('trio.del',DEL);S=S.filter(x=>x!==s);save();cur=S[0]?.id||null;render()}else{$('#tDel').dataset.ok=1;$('#tDel').textContent='Confirmer la suppression'}};
   $('#tEdit').onclick=()=>openNew(s);
+  $('#tEco').onclick=()=>{if(busy)return;setEco(s,!s.eco);toast(s.eco?'Mode Éco : Sonnet + GPT-5 mini, réponses courtes':'Mode Éco désactivé')};
   $('#tLearn').onclick=()=>learn(s);
+  $('#tLiv').onclick=()=>openLiv(s);
   $('#tCopy').onclick=()=>copy(`# ${s.title}\nFormat : ${s.mode}\nObjectif : ${s.goal}\n\n`+transcript(s),'Compte rendu copié');
   $('#thread').onclick=e=>{const dv=e.target.closest('.dir');if(dv){dv.classList.toggle('open');return}const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,m=s.msgs[i];
+    if(b.dataset.a==='sumsave'){const v=$('#sumTxt').value.trim();if(v){s.sum=v;s.sumEd=1;save(s);renderThread();toast('Résumé enregistré')}return}
     if(b.dataset.a==='star'){m.star=!m.star;save(s);renderThread()}
     if(b.dataset.a==='copy')copy(m.text,'Message copié');
-    if(b.dataset.a==='retry'&&!busy){const r=m.retry;s.msgs.splice(i,1);save(s);run([[r.who,r.dir||REACT]]);return}
-    if(b.dataset.a==='del'){if(busy&&m.pending)return;if(b.dataset.ok){s.msgs.splice(i,1);save(s);renderThread();renderList()}else{b.dataset.ok=1;b.textContent='Confirmer'}}};
+    if(b.dataset.a==='retry'&&!busy){retryMsg(s,i);return}
+    if(b.dataset.a==='resume'&&!busy){resumeMsg(s,i);return}
+    if(b.dataset.a==='del'){if(busy&&m.pending)return;if(b.dataset.ok){rmMsg(s,i);save(s);renderThread();renderList()}else{b.dataset.ok=1;b.textContent='Confirmer'}}};
 }
 async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch{toast('Copie refusée : sélectionne le texte à la main')}}
 
@@ -613,7 +744,7 @@ function partsCl(user,att,tr){if(!(att&&att.length)&&!tr)return user;const p=[];
   for(const d of att){if(d.kind==='image'){p.push({type:'text',text:`Image jointe : ${d.name}`});p.push({type:'image',source:{type:'base64',media_type:d.mime,data:d.data}})}
     else if(d.kind==='pdf')p.push({type:'document',title:d.name,source:{type:'base64',media_type:'application/pdf',data:d.data}});
     else p.push({type:'text',text:`<document nom="${d.name}"${d.url?` source="${d.url}"`:''}>\n${d.text}\n</document>`})}
-  if(p.length)p[p.length-1].cache_control={type:'ephemeral'};
+  if(p.length)p[p.length-1].cache_control={type:'ephemeral',ttl:'1h'};
   if(tr&&tr.items.length){p.push({type:'text',text:'Transcription de la séance :'});for(const x of tr.items)p.push({type:'text',text:x});p[p.length-1].cache_control={type:'ephemeral'};p.push({type:'text',text:tr.tail})}
   else p.push({type:'text',text:user});
   return p}
@@ -635,7 +766,7 @@ function renderDocs(){
   $('#addLink').onclick=()=>{$('#linkUrl').value='';$('#dLink').showModal()};
   $('#addText').onclick=()=>{$('#txtName').value='';$('#txtBody').value='';$('#dText').showModal()};
   box.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.rm){const i=+b.dataset.rm;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer';return}const d=ds[i];ds.splice(i,1);idb.del(d.id).catch(()=>{});save(s);renderDocs()}
+    if(b.dataset.rm){const i=+b.dataset.rm;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer';return}const d=ds[i];ds.splice(i,1);(s.delD=s.delD||{})[d.id]=Date.now();idb.del(d.id).catch(()=>{});save(s);renderDocs()}
     if(b.dataset.view){const d=ds[+b.dataset.view],c=await getDoc(d.id).catch(()=>null);if(!c)return toast('Contenu introuvable sur cet appareil');
       if(c.text){$('#viewT').textContent=d.name;$('#viewB').textContent=c.text;$('#viewCopy').onclick=()=>copy(c.text,'Texte copié');$('#dView').showModal()}else toast(d.kind==='pdf'?'PDF de '+fmtTok(d.pages)+' page(s), envoyé tel quel aux IA':'Image envoyée telle quelle aux IA')}};
   box.onchange=e=>{const c=e.target.closest('[data-on]');if(!c)return;ds[+c.dataset.on].on=c.checked;save(s);renderDocs()};
@@ -678,12 +809,29 @@ $('#fLearn').onsubmit=e=>{e.preventDefault();const t=$('#learnTxt').value.trim()
   M.shared=(M.shared.trim()?M.shared.trim()+'\n':'')+t;saveMem();$('#dLearn').close();updMemBtn();toast('Ajouté à la mémoire commune')};
 
 S=ls.get('trio.sessions',[]);if(!Array.isArray(S))S=[];
-S.forEach(s=>{s.msgs.forEach(m=>delete m.pending);if(s.docs)s.docs=s.docs.filter(d=>!d.busy)});
+let cutN=0;S.forEach(s=>{s.msgs=s.msgs.filter(m=>{if(!m.pending)return true;delete m.pending;if(!m.text)return false;m.cut=true;m.retry=m.retry||{who:m.who,dir:m.dir};cutN++;return true});if(s.docs)s.docs=s.docs.filter(d=>!d.busy)});if(cutN)ls.set('trio.sessions',S);
+try{navigator.storage?.persist?.()}catch{}
 cur=ls.get('trio.cur',null);if(!S.some(x=>x.id===cur))cur=S[0]?.id||null;
 
 /* ---- Synchronisation via un dépôt GitHub privé ---- */
 let SY=Object.assign({tok:'',repo:''},ls.get('trio.sync',{})),DEL=ls.get('trio.del',{}),UP=new Set(ls.get('trio.up',[])),syT=null,syRun=null,syAgain=false;
 const syOn=()=>!!(SY.tok&&SY.repo);
+const KEYS=new Map(),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),isEnc=t=>typeof t==='string'&&t.startsWith('{"v":2,"enc"');
+async function keyFor(salt){const k=salt+'\n'+SY.pass;if(!KEYS.has(k)){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(SY.pass),'PBKDF2',false,['deriveKey']);
+  KEYS.set(k,await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(salt),iterations:310000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']))}return KEYS.get(k)}
+async function seal(str){if(!SY.pass)return str;if(!SY.salt){SY.salt=b64(crypto.getRandomValues(new Uint8Array(16)));ls.set('trio.sync',SY)}
+  const iv=crypto.getRandomValues(new Uint8Array(12)),ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyFor(SY.salt),new TextEncoder().encode(str));
+  return JSON.stringify({v:2,enc:{alg:'PBKDF2-SHA256-310000/AES-256-GCM',salt:SY.salt,iv:b64(iv),ct:b64(ct)}})}
+async function unseal(t){if(!isEnc(t))return t;const o=JSON.parse(t).enc;
+  if(!SY.pass)throw new Error('données chiffrées : saisis ta phrase secrète dans Synchronisation');
+  let p;try{p=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.iv)},await keyFor(o.salt),ub(o.ct)))}catch{throw new Error('phrase secrète incorrecte (elle doit être identique sur tous tes appareils)')}
+  if(SY.salt!==o.salt){SY.salt=o.salt;ls.set('trio.sync',SY)}return p}
+function rmMsg(s,i){const m=s.msgs[i];if(m&&!m.pending)(s.delM=s.delM||{})[m.id]=Date.now();s.msgs.splice(i,1)}
+function mergeDefi(l,r){const nw=(r.upd||0)>(l.upd||0)?r:l,old=nw===r?l:r;
+  const delM={...(l.delM||{}),...(r.delM||{})},delD={...(l.delD||{}),...(r.delD||{})};
+  const ms=new Map();for(const m of old.msgs||[])ms.set(m.id,m);for(const m of nw.msgs||[])ms.set(m.id,m);
+  const ds=new Map();for(const d of old.docs||[])ds.set(d.id,d);for(const d of nw.docs||[])ds.set(d.id,d);
+  return {...nw,msgs:[...ms.values()].filter(m=>!delM[m.id]).sort((a,b)=>(a.at||0)-(b.at||0)),docs:[...ds.values()].filter(d=>!delD[d.id]),delM,delD,upd:Math.max(l.upd||0,r.upd||0)}}
 const ghUrl=path=>`https://api.github.com/repos/${SY.repo.split('/').map(encodeURIComponent).join('/')}/contents/${path}`;
 const ghH=x=>({Authorization:'Bearer '+SY.tok,'X-GitHub-Api-Version':'2022-11-28',...x});
 const u8b64=str=>b64(new TextEncoder().encode(str));
@@ -701,25 +849,28 @@ function merge(R){let changed=false;
   const byId=new Map(S.map(x=>[x.id,x]));
   for(const r of R.defis||[]){const l=byId.get(r.id);
     if(!l){if(!(DEL[r.id]>=(r.upd||r.created||0))){S.push(r);changed=true}}
-    else if((r.upd||0)>(l.upd||0)&&!(busy&&r.id===cur)){S[S.indexOf(l)]=r;changed=true}}
+    else if((r.upd||0)!==(l.upd||0)&&!(busy&&r.id===cur)){const n=mergeDefi(l,r);if(JSON.stringify(n)!==JSON.stringify(l)){S[S.indexOf(l)]=n;changed=true}}}
   const before=S.length;S=S.filter(x=>!(DEL[x.id]>=(x.upd||x.created||0)));if(S.length!==before)changed=true;
   S.sort((a,b)=>(b.created||0)-(a.created||0));
   if(R.memoire&&(R.memoire.upd||0)>(M.upd||0)){M=Object.assign({shared:'',cl:'',gp:''},R.memoire);ls.set('trio.memory',M);changed=true}
   if(changed){ls.set('trio.sessions',S);ls.set('trio.del',DEL);if(!S.some(x=>x.id===cur))cur=S[0]?.id||null}
   return changed}
 const clean=()=>S.map(x=>({...x,msgs:x.msgs.filter(m=>!m.pending),docs:(x.docs||[]).filter(d=>!d.busy)}));
-async function pushDocs(){for(const x of S)for(const d of x.docs||[]){if(d.busy||UP.has(d.id))continue;const c=await idb.get(d.id).catch(()=>null);if(!c)continue;
-  await ghPut(`docs/${d.id}.json`,JSON.stringify(c),null,'pièce '+d.name.slice(0,60));UP.add(d.id);ls.set('trio.up',[...UP])}}
+async function ghSha(path){const r=await fetch(ghUrl(path)+'?t='+Date.now(),{headers:ghH(),cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw new Error(await ghErr(r));return (await r.json()).sha}
+async function putFile(path,text,msg){if(await ghPut(path,text,null,msg))return;if(!await ghPut(path,text,await ghSha(path),msg))throw new Error('conflit sur '+path)}
+const upKey=id=>(SY.pass?'e:':'')+id;
+async function pushDocs(){for(const x of S)for(const d of x.docs||[]){if(d.busy||UP.has(upKey(d.id)))continue;const c=await idb.get(d.id).catch(()=>null);if(!c)continue;
+  await putFile(`docs/${d.id}.json`,await seal(JSON.stringify(c)),'pièce '+d.name.slice(0,60));UP.add(upKey(d.id));ls.set('trio.up',[...UP])}}
 async function getDoc(id){let c=await idb.get(id).catch(()=>null);if(c||!syOn())return c;
-  try{const t=await ghGet(`docs/${id}.json`);if(t){c=JSON.parse(t);await idb.set(id,c).catch(()=>{});UP.add(id);ls.set('trio.up',[...UP])}}catch{}return c}
+  try{const raw=await ghGet(`docs/${id}.json`);const t=await unseal(raw);if(t){c=JSON.parse(t);await idb.set(id,c).catch(()=>{});UP.add(isEnc(raw)?'e:'+id:id);ls.set('trio.up',[...UP])}}catch{}return c}
 async function syncNow(){if(!syOn())return;if(syRun){syAgain=true;return syRun}
   syRun=(async()=>{try{if(busy){syncSoon(4000);return}syStat('Synchronisation…');
-    for(let i=0;i<4;i++){const t=await ghGet('trio.json');let R={};if(t){try{R=JSON.parse(t)}catch{}}
+    for(let i=0;i<4;i++){const t=await ghGet('trio.json'),plain=await unseal(t);let R={};if(plain){try{R=JSON.parse(plain)}catch{}}
       const sha=t==null?null:await blobSha(t);
       if(merge(R)){if(!busy)render();updMemBtn()}
       const out=JSON.stringify({v:1,defis:clean(),memoire:M,suppr:DEL},null,0);
-      if(t===out)break;
-      if(await ghPut('trio.json',out,sha,'Trio '+new Date().toISOString().slice(0,16)))break;
+      if(plain===out&&(!SY.pass||isEnc(t)))break;
+      if(await ghPut('trio.json',await seal(out),sha,'Trio '+new Date().toISOString().slice(0,16)))break;
       if(i===3)throw new Error('conflit répété, nouvel essai plus tard')}
     await pushDocs();
     syStat('Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}
@@ -728,13 +879,15 @@ async function syncNow(){if(!syOn())return;if(syRun){syAgain=true;return syRun}
 function syncSoon(ms=3000){if(!syOn())return;clearTimeout(syT);syT=setTimeout(syncNow,ms)}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon(300)});
 addEventListener('online',()=>syncSoon(300));
-$('#syncBtn').onclick=()=>{$('#syTok').value=SY.tok;$('#syRepo').value=SY.repo||'charlesstefenel/trio-donnees';$('#syRes').textContent=syOn()?($('#syncSt').textContent||''):'Synchronisation désactivée sur cet appareil.';$('#dSync').showModal()};
-$('#fSync').onsubmit=async e=>{e.preventDefault();SY={tok:$('#syTok').value.trim(),repo:$('#syRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/$/g,'')};
+$('#syncBtn').onclick=()=>{$('#syTok').value=SY.tok;$('#syPass').value=SY.pass||'';$('#syRepo').value=SY.repo||'charlesstefenel/trio-donnees';$('#syRes').textContent=syOn()?($('#syncSt').textContent||''):'Synchronisation désactivée sur cet appareil.';$('#dSync').showModal()};
+$('#fSync').onsubmit=async e=>{e.preventDefault();SY={pass:$('#syPass').value,salt:SY.salt,tok:$('#syTok').value.trim(),repo:$('#syRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/$/g,'')};
   if(!/^[\w.-]+\/[\w.-]+$/.test(SY.repo))return $('#syRes').textContent='Dépôt attendu sous la forme propriétaire/nom.';
   ls.set('trio.sync',SY);$('#syRes').textContent='Synchronisation…';await syncNow();$('#syRes').textContent=$('#syncSt').textContent;if(!$('#syncBtn').textContent.includes('⚠'))setTimeout(()=>$('#dSync').close(),900)};
-$('#syOff').onclick=()=>{SY={tok:'',repo:SY.repo};ls.set('trio.sync',SY);syStat('');$('#syncSt').hidden=true;$('#syRes').textContent='Désactivée sur cet appareil. Les données déjà copiées restent dans le dépôt.'};
+$('#syOff').onclick=()=>{SY={tok:'',repo:SY.repo,pass:SY.pass,salt:SY.salt};ls.set('trio.sync',SY);syStat('');$('#syncSt').hidden=true;$('#syRes').textContent='Désactivée sur cet appareil. Les données déjà copiées restent dans le dépôt.'};
 /* Défi prêt à lancer, transmis par un lien …#defi=<JSON en base64url> */
-async function fromLink(){const m=location.hash.match(/^#defi=(@?[\w-]+)/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
+async function fromLink(){const xm=location.hash.match(/^#express(?:=(\w+))?(?:&chantier=([^&]*))?/);
+  if(xm){history.replaceState(null,'',location.pathname+location.search);let c='';try{c=decodeURIComponent(xm[2]||'')}catch{}return openExp(xm[1],c)}
+  const m=location.hash.match(/^#defi=(@?[\w-]+)/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
   let v;try{if(m[1][0]==='@'){const r=await fetch('defis/'+m[1].slice(1)+'.json',{cache:'no-store'});if(!r.ok)throw 0;v=await r.json()}
     else{const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));v=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))))}}catch{return toast('Lien de défi illisible')}
   if(!v||!v.title)return;const ex=S.find(x=>x.title===v.title&&x.fromLink);
@@ -745,10 +898,201 @@ async function fromLink(){const m=location.hash.match(/^#defi=(@?[\w-]+)/);if(!m
   if(v.consigne)try{sessionStorage.setItem('trio.draft.'+s.id,String(v.consigne))}catch{}
   render();for(const d of v.docs||[]){try{const r=textDoc(d.text);await addDoc(s,{name:String(d.name||'Texte').slice(0,120),kind:'text',tok:r.tok},{text:r.text})}catch{}}
   render();toast('Défi créé : vérifie la consigne puis lance la partition')}
+function todoPlan(s){return s.todo?.plan||[]}
+function resumeMsg(s,i){const m=s.msgs[i],r=m.retry||{who:m.who,dir:m.dir};run([[m.who,r.dir,false,r.upto,m.id],...todoPlan(s)],s.todo?.budget||0,{resume:true})}
+function retryMsg(s,i){const m=s.msgs[i],r=m.retry;rmMsg(s,i);save(s);run([[r.who,r.dir||REACT,false,r.upto],...todoPlan(s)],s.todo?.budget||0,{resume:true})}
+function autoRetry(){if(busy)return;const s=S_();if(!s)return;const i=s.msgs.length-1,m=s.msgs[i];
+  if(m&&m.err&&m.net&&m.retry&&!m.auto&&navigator.onLine!==false){m.auto=1;toast('Réseau revenu : Trio renvoie la demande');retryMsg(s,i)}
+  else if(m&&m.cut)toast('Une réponse a été interrompue : touche « Reprendre »')}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(autoRetry,1500)});
+addEventListener('online',()=>setTimeout(autoRetry,800));
+/* ---------- Express chantier ---------- */
+const EXP={
+ cr:{n:'CR de visite',t:'Compte rendu de visite de chantier',dest:'Maître d’ouvrage, maîtrise d’œuvre, entreprises',
+  ph:'Ex. : visite avec M. X (MOE). Gros œuvre R+2 terminé. Menuiseries : livraison décalée. Garde-corps provisoires manquants au R+2. Nettoyage à faire zone B…',
+  fmt:`Structure attendue (Markdown) :
+# Compte rendu de visite de chantier
+Une ligne : **Chantier** … · **Affaire** … · **Date de la visite** … · **Rédacteur** …
+## 1. Présents et diffusion
+## 2. Objet de la visite
+## 3. Avancement constaté
+Tableau | Lot / zone | Constat | État (conforme, en retard, à reprendre) |
+## 4. Actions à mener
+Tableau | N° | Action | Responsable | Échéance |
+## 5. Sécurité, propreté, environnement
+## 6. Prochaine visite`},
+ retard:{n:'Mail de retard',t:'Information de retard',dest:'Maître d’ouvrage',
+  ph:'Ex. : livraison des menuiseries décalée de 3 semaines par le fournisseur (rupture de profilés). Réception du lot prévue le 15/01. Proposition : avancer les cloisons, poser en deux phases…',
+  fmt:`Structure attendue : un courriel prêt à envoyer.
+Première ligne : **Objet :** court et factuel (chantier et nature du retard).
+Puis : formule d'appel ; les faits (ce qui se passe, depuis quand) ; la cause, sans chercher de coupable ; l'impact sur le planning avec l'ancienne et la nouvelle date ; le plan d'action en tableau | Action | Responsable | Échéance | ; ce que l'on attend du destinataire s'il y a lieu ; une formule de politesse sobre ; la signature.
+Ton : transparent, responsable, orienté solutions ; ni excuses excessives, ni minimisation.`},
+ secu:{n:'Point sécurité',t:'Point sécurité chantier',dest:'Équipes et sous-traitants présents',
+  ph:'Ex. : travaux en hauteur au R+2 cette semaine, nacelle louée, coactivité avec l’électricien. Rappel après le presque-accident d’hier (chute d’outil)…',
+  fmt:`Structure attendue (Markdown), pour un quart d'heure sécurité lu sur place :
+# Point sécurité
+Une ligne : **Chantier** … · **Date** … · **Animateur** …
+## Thème du jour
+## Risques et mesures de prévention
+Tableau | Risque | Mesure de prévention | Qui |
+## EPI obligatoires
+Liste à puces.
+## Consignes clés
+Trois à cinq consignes courtes, à l'impératif.
+## En cas d'accident
+Numéros d'urgence 112, 15, 18 ; point de rassemblement et secouriste si les notes les donnent, sinon [à compléter].
+## Émargement
+Tableau | Nom | Entreprise | Signature | suivi de 8 lignes vides.`},
+ alea:{n:'Fiche aléa',t:'Fiche aléa',dest:'Direction de travaux, maître d’ouvrage',
+  ph:'Ex. : réseaux non répertoriés découverts au terrassement zone C. Pelle arrêtée. Le concessionnaire passe jeudi. Estimation : 2 jours de décalage, 3 000 € de dévoiement…',
+  fmt:`Structure attendue (Markdown) :
+# Fiche aléa
+Une ligne : **Chantier** … · **Date** … · **Détecté par** … · **N° de fiche** [à compléter]
+## 1. Description factuelle
+## 2. Cause probable
+## 3. Impacts
+Tableau | Coût | Délai | Qualité | Sécurité | (estimation chiffrée ou [à évaluer])
+## 4. Options
+Tableau | Option | Coût estimé | Délai | Avantages | Inconvénients |
+## 5. Recommandation
+## 6. Décision attendue
+De qui, avant quand, et ce qui se passe sans décision.`}};
+const EXP_RULES='Règles : français professionnel, sobre et précis, dans le ton du Groupe STB (constructif, factuel, orienté solutions). N’invente aucun fait, chiffre, nom, date ou montant : ce qui manque s’écrit [à compléter]. Exploite les photos jointes quand elles apportent un constat. Pas de préambule ni de commentaire : uniquement le document.';
+const expPlan=k=>{const e=EXP[k];return [
+ ['claude',`Rédige le document « ${e.t} » à partir des notes du chef et des informations du chantier.\n\n${e.fmt}\n\n${EXP_RULES}`],
+ ['chatgpt','Relis le document de Claude comme un conducteur de travaux expérimenté. Ne le réécris pas : liste uniquement les corrections nécessaires, numérotées (erreurs, imprécisions, éléments absents des notes du chef à retirer, oublis par rapport aux notes, ton, lisibilité). Si tout est bon, dis-le en une ligne.'],
+ ['claude',`Intègre les corrections justifiées de ChatGPT et livre la version finale complète du document « ${e.t} », prête à envoyer. ${EXP_RULES}`,true]]};
+let XK='cr';
+const today=()=>new Date().toLocaleDateString('sv');
+function openExp(k,chName){
+  XK=EXP[k]?k:'cr';const chs=M.ch||[],last=ls.get('trio.lastCh','');
+  $('#xCh').innerHTML=chs.map(c=>`<option value="${esc(c.id)}">${esc(c.nom)}</option>`).join('')+'<option value="+">+ Nouveau chantier…</option><option value="">Sans fiche chantier</option>';
+  const pick=chName&&chs.find(c=>c.nom.toLowerCase()===chName.toLowerCase());
+  $('#xCh').value=pick?pick.id:chName?'+':chs.some(c=>c.id===last)?last:chs[0]?.id||'+';
+  fillCh();if(chName&&!pick)$('#xNom').value=chName;
+  $('#xDate').value=today();$('#xFaits').value='';$('#xPh').value='';$('#xDest').value='';$('#xSign').value=M.sign||'';
+  expK();$('#dExp').showModal()}
+function expK(){$('#expK').innerHTML=Object.entries(EXP).map(([key,e])=>`<button type="button" data-k="${key}" class="${key===XK?'on':''}">${esc(e.n)}</button>`).join('');
+  $('#xFaits').placeholder=EXP[XK].ph;$('#xDest').placeholder=EXP[XK].dest}
+function fillCh(){const v=$('#xCh').value,c=(M.ch||[]).find(x=>x.id===v)||{};
+  $('#xNom').value=c.nom||'';$('#xAdr').value=c.adr||'';$('#xMoa').value=c.moa||'';$('#xAff').value=c.aff||'';$('#xMarque').value=c.pap||ls.get('trio.pap','stb');
+  $('#xNew').hidden=v==='';$('#xNew').open=v==='+'}
+$('#expK').onclick=e=>{const b=e.target.closest('[data-k]');if(b){XK=b.dataset.k;expK()}};
+$('#xCh').onchange=fillCh;
+$('#expressBtn').onclick=()=>{if(busy)return toast('Attends la fin du tour en cours');openExp(XK)};
+$('#fExp').onsubmit=async e=>{e.preventDefault();if(busy)return toast('Attends la fin du tour en cours');
+  if(!CFG.kCl||!CFG.kGp){$('#dExp').close();return openKeys()}
+  const ex=EXP[XK],k=XK,sel=$('#xCh').value,faits=$('#xFaits').value.trim();if(!faits)return;
+  const f={nom:$('#xNom').value.trim(),adr:$('#xAdr').value.trim(),moa:$('#xMoa').value.trim(),aff:$('#xAff').value.trim(),pap:$('#xMarque').value};
+  let ch=null;if(sel==='+'){if(f.nom){ch={id:uid(),...f};(M.ch=M.ch||[]).push(ch)}}else if(sel){ch=(M.ch||[]).find(c=>c.id===sel)||null;if(ch&&f.nom)Object.assign(ch,f)}
+  if(ch)ls.set('trio.lastCh',ch.id);
+  const sign=$('#xSign').value.trim(),dest=$('#xDest').value.trim()||ex.dest,d=$('#xDate').value||today();
+  const dFr=new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'});
+  M.sign=sign;saveMem();
+  const s={id:uid(),created:Date.now(),msgs:[],title:`${ex.n} — ${ch?.nom||'chantier'} — ${dFr}`,goal:`${ex.t} prêt à envoyer (${dest})`,mode:'Co-construction',
+    cl:'Rédacteur : conducteur de travaux expérimenté du Groupe STB, précis et factuel ; il rédige le document.',
+    gp:'Relecteur : vérifie l’exactitude par rapport aux notes, la clarté, le ton et les oublis ; il ne réécrit pas.',len:'long',
+    express:{k,ch:ch?.id||'',pap:ch?.pap||f.pap,title:ex.t+(ch?' — '+ch.nom:'')}};
+  const L=[`Document demandé : ${ex.t}`];
+  if(ch){L.push(`Chantier : ${ch.nom}${ch.adr?' — '+ch.adr:''}`);if(ch.aff)L.push(`N° d’affaire : ${ch.aff}`);if(ch.moa)L.push(`Maître d’ouvrage : ${ch.moa}`)}
+  L.push(`Destinataire : ${dest}`,`Date : ${dFr}`);if(sign)L.push(`Rédacteur / signataire : ${sign}`);L.push('','Notes du chef :',faits);
+  s.msgs.push({id:uid(),at:Date.now(),who:'chef',text:L.join('\n'),star:false,dir:''});
+  S.unshift(s);cur=s.id;ls.set('trio.cur',cur);save(s);
+  const files=[...$('#xPh').files];$('#dExp').close();render();
+  for(const fl of files){try{toast('Lecture de '+fl.name+'…');const r=await readFile(fl);const {data,text,...meta}=r;await addDoc(s,{name:fl.name,...meta},{data,text})}catch(err){toast(fl.name+' : '+(err.message||'illisible'))}}
+  run(expPlan(k),1,{noInput:true,limit:1,done:x=>{const m=[...x.msgs].reverse().find(y=>y.who==='claude'&&!y.err);if(m){m.star=true;save(x);renderThread()}toast('Document prêt');openLiv(x)}})};
+
+/* ---------- Livrable : Word et PDF au papier en-tête ---------- */
+const PAP={stb:{n:'Groupe STB',h1:'188175',h2:'188175',th:'188175'},etb:{n:'ETB',h1:'373B3D',h2:'1E8478',th:'1E8478'}};
+const PAPC={};
+async function papData(k){if(PAPC[k])return PAPC[k];
+  for(const u of ['assets/papeterie/'+k+'-page.png','https://charlesstefenel.github.io/trio/assets/papeterie/'+k+'-page.png']){
+    try{const r=await fetch(u,{cache:'force-cache'});if(r.ok)return PAPC[k]=new Uint8Array(await r.arrayBuffer())}catch{}}
+  throw new Error('papier en-tête introuvable (hors ligne ?)')}
+function mdBlocks(t){const out=[];let list=null,tb=null;
+  const flush=()=>{if(list){out.push(list);list=null}if(tb){out.push({t:'table',rows:tb});tb=null}};
+  for(const l of String(t).split('\n')){const tr=l.trim();
+    if(/^\|.*\|$/.test(tr)){if(list){out.push(list);list=null}if(/^\|[\s:|-]+\|$/.test(tr)&&tr.includes('-'))continue;(tb=tb||[]).push(tr.slice(1,-1).split('|').map(c=>c.trim()));continue}
+    if(tb){out.push({t:'table',rows:tb});tb=null}
+    const ul=l.match(/^\s*[-*•]\s+(.*)/),ol=l.match(/^\s*\d+[.)]\s+(.*)/);
+    if(ul||ol){const k=ul?'ul':'ol';if(!list||list.t!==k){flush();list={t:k,items:[]}}list.items.push((ul||ol)[1]);continue}
+    flush();const hd=l.match(/^(#{1,6})\s+(.*)/);
+    if(hd)out.push({t:'h',lvl:hd[1].length,text:hd[2].replace(/\*\*/g,'')});else if(/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(l))out.push({t:'hr'});else if(tr)out.push({t:'p',text:tr})}
+  flush();return out}
+function runsOf(s){const r=[],re=/\*\*(.+?)\*\*|(^|[\s(])\*([^*\s][^*]*?)\*|`([^`]+)`/g;let i=0,m;s=String(s).replace(/<br\s*\/?>/gi,' ');
+  while((m=re.exec(s))){if(m.index>i)r.push({text:s.slice(i,m.index)});if(m[1]!=null)r.push({text:m[1],b:1});else if(m[3]!=null){if(m[2])r.push({text:m[2]});r.push({text:m[3],i:1})}else r.push({text:m[4]});i=re.lastIndex}
+  if(i<s.length)r.push({text:s.slice(i)});return r}
+const rH=s=>runsOf(s).map(r=>r.b?`<b>${esc(r.text)}</b>`:r.i?`<i>${esc(r.text)}</i>`:esc(r.text)).join('');
+const blocksHtml=bl=>bl.map(b=>{const l=Math.min(b.lvl||1,3);return b.t==='h'?`<h${l}>${rH(b.text)}</h${l}>`:b.t==='p'?`<p>${rH(b.text)}</p>`:b.t==='hr'?'<hr>':
+  b.t==='table'?`<table>${b.rows.map((r,i)=>`<tr${i&&r.every(c=>!c)?' class="blank"':''}>${r.map(c=>i?`<td>${rH(c)}</td>`:`<th>${rH(c)}</th>`).join('')}</tr>`).join('')}</table>`:
+  `<${b.t}>${b.items.map(x=>`<li>${rH(x)}</li>`).join('')}</${b.t}>`}).join('');
+let LIV=null;
+function openLiv(s){
+  const cand=s.msgs.filter(m=>m.star&&!m.err&&!m.pending),last=[...s.msgs].reverse().find(m=>m.who!=='chef'&&!m.err&&!m.pending);
+  if(last&&!cand.includes(last))cand.push(last);
+  if(!cand.length)return toast('Rien à livrer pour l’instant : retiens (★) les messages utiles');
+  const p=s.liv||{},pid=(p.ids||[]).filter(id=>cand.some(m=>m.id===id)),star=cand.some(m=>m.star);
+  const ids=[...pid,...cand.map(m=>m.id).filter(id=>!pid.includes(id))];
+  LIV={s,ids,on:Object.fromEntries(ids.map(id=>{const m=cand.find(x=>x.id===id);return [id,p.on&&id in p.on?p.on[id]:(m.star||!star)]})),pap:p.pap||s.express?.pap||ls.get('trio.pap','stb'),blob:null,bk:''};
+  $('#lTitle').value=p.title||s.express?.title||s.title;$('#lRes').textContent='';
+  $('#lShare').hidden=!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.docx',{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'})]}));
+  livUi();$('#dLiv').showModal()}
+function livUi(){const {s,ids,on}=LIV;
+  $('#lPap').querySelectorAll('[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===LIV.pap));
+  $('#lList').innerHTML=ids.map((id,i)=>{const m=s.msgs.find(x=>x.id===id);return `<div class="livit"><input type="checkbox" data-lo="${i}" ${on[id]?'checked':''} aria-label="Inclure cette partie"><span class="nm"><b>${esc(NAMES[m.who])}${m.star?' ★':''}</b> · ${esc(m.text.replace(/[#*|`>]/g,' ').replace(/\s+/g,' ').trim().slice(0,90))}</span><button type="button" data-mv="-1" data-i="${i}" ${i?'':'disabled'} aria-label="Monter">↑</button><button type="button" data-mv="1" data-i="${i}" ${i<ids.length-1?'':'disabled'} aria-label="Descendre">↓</button></div>`}).join('')}
+$('#lPap').onclick=e=>{const b=e.target.closest('[data-p]');if(b){LIV.pap=b.dataset.p;livUi()}};
+$('#lList').onclick=e=>{const b=e.target.closest('[data-mv]');if(!b)return;const i=+b.dataset.i,j=i+ +b.dataset.mv,a=LIV.ids;[a[i],a[j]]=[a[j],a[i]];livUi()};
+$('#lList').onchange=e=>{const c=e.target.closest('[data-lo]');if(c)LIV.on[LIV.ids[+c.dataset.lo]]=c.checked};
+function livDoc(){const {s,ids,on}=LIV,title=$('#lTitle').value.trim()||s.title;
+  s.liv={ids,on,pap:LIV.pap,title};ls.set('trio.pap',LIV.pap);save(s);
+  const text=ids.filter(id=>on[id]).map(id=>s.msgs.find(m=>m.id===id)).filter(Boolean).map(m=>m.text.replace(/\n+\((interrompu par le chef|[^()\n]*connexion[^()\n]*)\)\s*$/,'').trim()).join('\n\n');
+  if(!text)throw new Error('coche au moins une partie');
+  const bl=mdBlocks(text);if(!(bl[0]?.t==='h'&&bl[0].lvl===1))bl.unshift({t:'h',lvl:1,text:title});
+  const d=new Date(),name=`${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')} - ${title}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[–—]/g,'-').replace(/[’‘]/g,"'").replace(/[^\x20-\x7e]/g,'').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim().slice(0,110);
+  return {title,text,bl,name,pap:LIV.pap}}
+async function buildDocx(L){
+  const D=await loadLib('lib/docx.iife.min.js','https://cdn.jsdelivr.net/npm/docx@9.16.2/dist/index.iife.js','docx'),C=PAP[L.pap],img=await papData(L.pap),F='Arial';
+  const tr=(x,o={})=>runsOf(x).map(r=>new D.TextRun({text:r.text,bold:!!(r.b||o.b),italics:!!r.i,font:F,size:o.size||21,color:o.color||'2B2F31'}));
+  const kids=[],W=9072,bd={style:D.BorderStyle.SINGLE,size:4,color:'BFC5C8'};
+  for(const b of L.bl){
+    if(b.t==='h'){const l=Math.min(b.lvl,3);kids.push(new D.Paragraph({keepNext:true,spacing:{before:l===1?0:280,after:l===1?200:100},children:tr(b.text,{b:1,size:[0,32,24,22][l],color:l===1?C.h1:l===2?C.h2:'2B2F31'})}))}
+    else if(b.t==='p')kids.push(new D.Paragraph({spacing:{after:120,line:276},children:tr(b.text)}));
+    else if(b.t==='ul')b.items.forEach(x=>kids.push(new D.Paragraph({bullet:{level:0},spacing:{after:60,line:264},children:tr(x)})));
+    else if(b.t==='ol')b.items.forEach((x,i)=>kids.push(new D.Paragraph({indent:{left:360,hanging:360},spacing:{after:60,line:264},children:[new D.TextRun({text:(i+1)+'.\t',font:F,size:21,bold:true,color:C.h2}),...tr(x)]})));
+    else if(b.t==='hr')kids.push(new D.Paragraph({border:{bottom:{style:D.BorderStyle.SINGLE,size:6,color:C.h2,space:1}},spacing:{after:120},children:[]}));
+    else if(b.t==='table'){const n=Math.max(...b.rows.map(r=>r.length)),cw=Math.floor(W/n);
+      kids.push(new D.Table({width:{size:W,type:D.WidthType.DXA},columnWidths:Array(n).fill(cw),rows:b.rows.map((r,ri)=>new D.TableRow({tableHeader:ri===0,cantSplit:true,
+        ...(ri&&r.every(c=>!c)?{height:{value:480,rule:D.HeightRule.ATLEAST}}:{}),
+        children:Array.from({length:n},(_,ci)=>new D.TableCell({width:{size:cw,type:D.WidthType.DXA},margins:{top:50,bottom:50,left:90,right:90},borders:{top:bd,bottom:bd,left:bd,right:bd},
+          ...(ri===0?{shading:{type:D.ShadingType.CLEAR,fill:C.th,color:'auto'}}:{}),
+          children:[new D.Paragraph({children:tr(r[ci]||'',ri===0?{b:1,color:'FFFFFF',size:19}:{size:19})})]}))}))}));
+      kids.push(new D.Paragraph({spacing:{after:80},children:[]}))}}
+  const doc=new D.Document({creator:'Trio · Groupe STB',title:L.title,styles:{default:{document:{run:{font:F,size:21,color:'2B2F31'}}}},
+    sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:2552,bottom:1985,left:1417,right:1417,header:0,footer:0}}},
+      headers:{default:new D.Header({children:[new D.Paragraph({children:[new D.ImageRun({type:'png',data:img,transformation:{width:794,height:1123},
+        floating:{horizontalPosition:{relative:D.HorizontalPositionRelativeFrom.PAGE,offset:0},verticalPosition:{relative:D.VerticalPositionRelativeFrom.PAGE,offset:0},behindDocument:true,allowOverlap:true,margins:{top:0,bottom:0,left:0,right:0}},
+        altText:{name:'Papier en-tête '+C.n,description:'Papier en-tête '+C.n,title:'Papier en-tête'}})]})]})},
+      children:kids}]});
+  return D.Packer.toBlob(doc)}
+function saveBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+async function livDocx(){const L=livDoc(),k=JSON.stringify([L.text,L.title,L.pap]);if(LIV.bk!==k){LIV.blob=await buildDocx(L);LIV.bk=k}return {L,blob:LIV.blob}}
+$('#lDocx').onclick=async()=>{const b=$('#lDocx');b.disabled=true;$('#lRes').textContent='Préparation du document Word…';
+  try{const {L,blob}=await livDocx();saveBlob(blob,L.name+'.docx');$('#lRes').textContent='Document Word créé : '+L.name+'.docx'}catch(e){$('#lRes').textContent='Export impossible : '+(e.message||e)}finally{b.disabled=false}};
+$('#lShare').onclick=async()=>{$('#lRes').textContent='Préparation…';
+  try{const {L,blob}=await livDocx();const f=new File([blob],L.name+'.docx',{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+    try{await navigator.share({files:[f],title:L.title});$('#lRes').textContent=''}catch(e){$('#lRes').textContent=e.name==='NotAllowedError'?'Document prêt : touche encore « Partager ».':e.name==='AbortError'?'':'Partage impossible : '+e.message}}
+  catch(e){$('#lRes').textContent='Export impossible : '+(e.message||e)}};
+$('#lPdf').onclick=async()=>{try{const L=livDoc(),C=PAP[L.pap],url=URL.createObjectURL(new Blob([await papData(L.pap)],{type:'image/png'}));
+    $('#printBox').innerHTML=`<img class="pbg" src="${url}" alt=""><table class="pt"><thead><tr><td><div class="psp1"></div></td></tr></thead><tfoot><tr><td><div class="psp2"></div></td></tr></tfoot><tbody><tr><td><div class="pdoc" style="--h1:#${C.h1};--h2:#${C.h2};--th:#${C.th}">${blocksHtml(L.bl)}</div></td></tr></tbody></table>`;
+    await new Promise(r=>{const i=$('#printBox img');if(i.complete)r();else{i.onload=r;i.onerror=r}});
+    const t0=document.title;document.title=L.name;$('#lRes').textContent='Dans la fenêtre d’impression, choisis « Enregistrer au format PDF » (sur iPhone : Partager puis Enregistrer dans Fichiers).';
+    setTimeout(()=>{window.print();setTimeout(()=>{document.title=t0},1500)},50)}
+  catch(e){$('#lRes').textContent='Export impossible : '+(e.message||e)}};
+$('#lCopy').onclick=()=>{try{copy(livDoc().text,'Texte copié')}catch(e){$('#lRes').textContent=e.message}};
 function topBtn(){document.getElementById('toTop')?.classList.toggle('on',scrollY>300)}
 addEventListener('scroll',topBtn,{passive:true});
 render();updCost();updMemBtn();if(syOn()){syStat('');syncSoon(200)}if(!CFG.kCl||!CFG.kGp)setTimeout(openKeys,300);
-fromLink();addEventListener('hashchange',fromLink);
+fromLink();addEventListener('hashchange',fromLink);if(cutN)setTimeout(()=>toast(cutN>1?cutN+' réponses interrompues : touche « Reprendre »':'Une réponse a été interrompue : touche « Reprendre »'),600);
 }
 </script>
 </body>

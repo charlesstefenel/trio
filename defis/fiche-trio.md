@@ -27,11 +27,15 @@ Trio est une application web où Charles Stefenel (Groupe STB, BTP, Toulouse) di
 - Réglages : modèle et niveau de réflexion de chaque IA, test des connexions.
 - Écran maintenu allumé pendant un débat, nouvelles tentatives automatiques en cas de coupure réseau, installation sur l'écran d'accueil de l'iPhone.
 - Export et import JSON, compte rendu copiable.
+- Mode Terrain anti-perte : texte enregistré pendant l'écriture, bouton « Reprendre » qui complète une réponse coupée sans la repayer, renvoi automatique au retour du réseau, suite du débat conservée.
+- Coûts maîtrisés : cache des pièces jointes d'une heure, résumé automatique du débat au-delà de 8 messages (modifiable), alerte avant un envoi de plus de 0,50 $, mode Éco (Claude Sonnet + GPT-5 mini, réponses courtes).
+- Express chantier : CR de visite, mail de retard, point sécurité, fiche aléa. Fiches chantier mémorisées. Claude rédige, ChatGPT relit, Claude finalise. Plafond de 1 $. Lien direct `#express=cr&chantier=Nom`.
+- Livrable : messages ★ assemblés et réordonnés, export Word ou PDF sur le papier en-tête Groupe STB ou ETB (au choix à chaque export), partage iPhone, copie du texte.
+- Synchronisation iPhone ↔ ordinateur par un dépôt GitHub privé, chiffrée (AES-256, phrase secrète), fusion message par message.
 
 ## Limites connues
-- Si l'iPhone se verrouille ou si l'app passe en arrière-plan, la réponse en cours est perdue.
+- Si l'iPhone se verrouille, la réponse en cours s'arrête ; elle se reprend ensuite d'un bouton.
 - Le compteur de coût est une estimation.
 - Les IA n'ont pas de recherche web libre : Claude lit seulement les liens fournis.
-- Aucun export en document mis en forme (Word ou PDF aux couleurs STB).
 - Une seule personne utilise l'outil : pas de partage avec des collègues.
 - Pas de recherche dans les anciens défis.
