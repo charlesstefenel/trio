@@ -91,6 +91,12 @@ dialog::backdrop{background:rgba(20,10,15,.55)}
 aside{position:sticky;top:0;height:100vh}@media(max-width:800px){aside{position:static;height:auto}}
 .toast{bottom:auto;top:16px}
 .who{flex-wrap:wrap}
+.docs{margin:10px max(3vw,16px) 0;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px}
+.docbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.docbar b{margin-inline-end:auto}
+.docbar button{min-height:38px;font-size:14px}
+.doc{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line);padding:6px 0;font-size:14px}
+.doc:first-of-type{border-top:0}.doc input{width:22px;height:22px;flex:none}.doc .nm{flex:1;overflow-wrap:anywhere}.doc .nm small{display:block;color:var(--mute)}
+.doc button{min-height:36px;padding:0 10px;font-size:13px;font-weight:400;border-color:transparent;background:transparent;color:var(--mute)}
 .totop{position:absolute;right:max(3vw,16px);top:-60px;min-height:44px;border-radius:22px;background:var(--curtain);color:#fff;border:0;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}.totop.on{opacity:1;pointer-events:auto}
 @media(prefers-reduced-motion:reduce){.totop{transition:none}}
 @media(max-width:600px){.desk{padding:8px 12px;gap:6px}.quick{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.quick button{flex:none;min-height:34px}
@@ -147,6 +153,26 @@ select.mini{width:auto;min-height:44px}
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Annuler</button><button class="pri" id="learnOk">Ajouter à la mémoire commune</button></div>
 </form></dialog>
 
+<dialog id="dView"><div class="dlg">
+  <h3 id="viewT">Document</h3>
+  <div class="pre" id="viewB" style="max-height:60vh"></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" id="viewCopy">Copier</button><button type="button" class="pri" data-close>Fermer</button></div>
+</div></dialog>
+
+<dialog id="dLink"><form class="dlg" id="fLink">
+  <h3>Ajouter un lien</h3>
+  <p class="note" style="margin:0">Claude ouvre la page et en extrait l'essentiel ; ce résumé est ensuite donné aux deux IA. Les pages qui demandent une connexion ne sont pas lisibles : colle alors leur texte avec « + Texte ».</p>
+  <label for="linkUrl">Adresse de la page</label><input id="linkUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://…" required>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Annuler</button><button class="pri">Ajouter</button></div>
+</form></dialog>
+
+<dialog id="dText"><form class="dlg" id="fText">
+  <h3>Ajouter un texte</h3>
+  <label for="txtName">Titre</label><input id="txtName" maxlength="120" placeholder="Ex. : Cahier des charges client" required>
+  <label for="txtBody">Texte</label><textarea id="txtBody" rows="10" required></textarea>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Annuler</button><button class="pri">Ajouter</button></div>
+</form></dialog>
+
 <dialog id="dKeys"><form class="dlg keys" id="fKeys">
   <h3>Clés et modèles</h3>
   <p class="note" style="margin:0">Les clés restent dans ce navigateur, sur cet appareil ; elles ne partent que vers api.anthropic.com et api.openai.com. Ce sont des clés API (facturées à l'usage), distinctes des abonnements Claude et ChatGPT.</p>
@@ -200,7 +226,7 @@ const PRICES={'claude-opus-5-5':[4,20],'claude-opus-5':[5,25],'claude-sonnet-5-5
 const PRICES_FOR=m=>{m=(m||'').toLowerCase();const k=Object.keys(PRICES).sort((a,b)=>b.length-a.length).find(k=>m===k||m.startsWith(k+'-2'));return k?PRICES[k]:null};
 const parseP=t=>{const n=(t||'').replace(/,/g,'.').match(/\d+(?:\.\d+)?/g);return n&&n.length>=2?[+n[0],+n[1]]:null};
 const priceOf=who=>who==='claude'?(parseP(CFG.pCl)||PRICES_FOR(CFG.mCl)):(parseP(CFG.pGp)||PRICES_FOR(CFG.mGp));
-function costOf(who,u){const p=priceOf(who);return {in:u.in||0,out:u.out||0,model:who==='claude'?CFG.mCl:CFG.mGp,usd:p?((u.in||0)*p[0]+(u.out||0)*p[1])/1e6:null}}
+function costOf(who,u){const p=priceOf(who);return {in:u.in||0,out:u.out||0,model:who==='claude'?CFG.mCl:CFG.mGp,usd:p?((u.inEq??u.in??0)*p[0]+(u.out||0)*p[1])/1e6:null}}
 const fmtTok=n=>Number(n||0).toLocaleString('fr-FR');
 const usd=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:v<1?3:2,maximumFractionDigits:v<1?3:2})+'\u00a0$';
 const sumCost=list=>{let t=0,unk=false;for(const m of list)if(m.cost){if(m.cost.usd==null)unk=true;else t+=m.cost.usd}return {t,unk}};
@@ -238,7 +264,7 @@ Format : ${s.mode}
 Ton domaine : ${me==='claude'?s.cl:s.gp}
 Domaine de ${NAMES[other]} : ${me==='claude'?s.gp:s.cl}
 
-Règles : réponds en français ; apporte ce que tu fais de mieux dans ton domaine ; ne répète pas ce qui a déjà été dit ; si tu n'es pas d'accord avec ${NAMES[other]}, dis-le et argumente ; sois concret, structuré et raisonnablement concis (300 mots environ sauf demande contraire) ; ne parle pas à la place des autres. Le chef tranche.`+memBlock(me);
+Règles : réponds en français ; apporte ce que tu fais de mieux dans ton domaine ; ne répète pas ce qui a déjà été dit ; si tu n'es pas d'accord avec ${NAMES[other]}, dis-le et argumente ; sois concret, structuré et raisonnablement concis (300 mots environ sauf demande contraire) ; ne parle pas à la place des autres. Le chef tranche.`+docList(s)+memBlock(me);
 }
 const userMsg=(s,dir)=>(s.msgs.length?'Transcription de la séance :\n\n'+transcript(s)+'\n\n':'')+'Consigne du chef pour ce tour : '+(dir||'Donne ta contribution.');
 
@@ -265,21 +291,22 @@ async function callClaude(system,user,onText,signal,u={}){
   }
 }
 async function claudeOnce(system,user,onText,signal,u,effort){
-  const body={model:CFG.mCl,max_tokens:16000,system,messages:[{role:'user',content:user}],stream:true};
+  const body={model:CFG.mCl,max_tokens:16000,system,messages:[{role:'user',content:partsCl(user,u.att)}],stream:true};
+  if(u.tools)body.tools=u.tools;
   if(claudeNew(CFG.mCl)){body.thinking={type:'adaptive',display:'summarized'};if(effort&&effort!=='auto')body.output_config={effort}}
   const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':CFG.kCl,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify(body)});
   if(!res.ok)throw await apiErr(res,'Claude');
-  let t='',th=0;await readSSE(res,d=>{if(d.type==='message_start'){const x=d.message?.usage||{};u.in=(x.input_tokens||0)+(x.cache_creation_input_tokens||0)+(x.cache_read_input_tokens||0);u.out=x.output_tokens||0}if(d.type==='message_delta'&&d.usage?.output_tokens!=null)u.out=d.usage.output_tokens;if(d.type==='content_block_delta'&&d.delta?.type==='thinking_delta'){th+=(d.delta.thinking||'').length;u.think?.(th)}if(d.type==='content_block_delta'&&d.delta?.type==='text_delta'){t+=d.delta.text;onText(t)}if(d.type==='error')throw new Error('Claude : '+(d.error?.message||'erreur'))});return t;
+  let t='',th=0;await readSSE(res,d=>{if(d.type==='message_start'){const x=d.message?.usage||{};u.in=(x.input_tokens||0)+(x.cache_creation_input_tokens||0)+(x.cache_read_input_tokens||0);u.inEq=(x.input_tokens||0)+1.25*(x.cache_creation_input_tokens||0)+0.1*(x.cache_read_input_tokens||0);u.out=x.output_tokens||0}if(d.type==='message_delta'&&d.usage?.output_tokens!=null)u.out=d.usage.output_tokens;if(d.type==='content_block_delta'&&d.delta?.type==='thinking_delta'){th+=(d.delta.thinking||'').length;u.think?.(th)}if(d.type==='content_block_delta'&&d.delta?.type==='text_delta'){t+=d.delta.text;onText(t)}if(d.type==='error')throw new Error('Claude : '+(d.error?.message||'erreur'))});return t;
 }
 const reasoning=m=>/^(gpt-5|o\d)/.test(m);
 async function gptOnce(system,user,onText,signal,stream,effort,u={}){
-  const body={model:CFG.mGp,messages:[{role:'system',content:system},{role:'user',content:user}],stream};
+  const body={model:CFG.mGp,messages:[{role:'system',content:system},{role:'user',content:partsGp(user,u.att)}],stream};
   if(stream)body.stream_options={include_usage:true};
   if(reasoning(CFG.mGp)&&effort&&effort!=='auto')body.reasoning_effort=effort;
   const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+CFG.kGp},body:JSON.stringify(body)});
   if(!res.ok)throw await apiErr(res,'ChatGPT');
-  const gu=x=>{if(x){u.in=x.prompt_tokens||0;u.out=x.completion_tokens||0}};
+  const gu=x=>{if(x){u.in=x.prompt_tokens||0;const c=x.prompt_tokens_details?.cached_tokens||0;u.inEq=u.in-c+0.1*c;u.out=x.completion_tokens||0}};
   if(!stream){const j=await res.json();gu(j.usage);const t=j.choices?.[0]?.message?.content||'';onText(t);return t}
   let t='';await readSSE(res,d=>{gu(d.usage);const c=d.choices?.[0]?.delta?.content;if(c){t+=c;onText(t)}});return t;
 }
@@ -305,6 +332,7 @@ async function speak(who,dir){
   const sys=brief(s,who),um=userMsg(s,dir);
   s.msgs.push(m);renderThread();renderList();scrollEnd();
   const u={in:0,out:0,think:(n,retry)=>{if(m.text)return;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=`<p><i>${retry?'Connexion coupée, Claude reprend avec une réflexion plus courte…':`Claude réfléchit… (${fmtTok(n)} caractères de réflexion)`}</i></p>`}};
+  try{u.att=await loadDocs(s)}catch{u.att=[]}
   try{
     const fn=who==='claude'?callClaude:callGpt;
     try{m.text=await fn(sys,um,t=>{m.text=t;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=md(t)},ctrl.signal,u)}
@@ -373,6 +401,7 @@ function render(){
    <div class="tools"><button id="tLearn">Mémoriser ce défi</button><button id="tEdit">Modifier</button><button id="tCopy">Copier le compte rendu</button><button id="tDel" class="ghost">Supprimer</button></div></div>
   <div class="score"><div class="fig"><svg id="svg" role="img" aria-label="Partition des prises de parole"></svg></div></div>
   <div class="roles"><div class="role"><b>Toi · chef</b>Tu fixes le cap, distribues la parole et tranches.</div><div class="role c"><b>Claude</b>${esc(s.cl)}</div><div class="role g"><b>ChatGPT</b>${esc(s.gp)}</div></div>
+  <div class="docs" id="docs"></div>
   <div class="thread" id="thread"></div>
   <div class="desk"><button id="toTop" class="totop" aria-label="Revenir en haut, au menu">↑ Menu</button>
     <div class="row quick" id="quick">${QUICK.map((q,i)=>`<button data-q="${i}" class="${i===quick?'on':''}">${q[0]}</button>`).join('')}</div>
@@ -417,7 +446,7 @@ const ro=new ResizeObserver(drawScore);
 const scrollEnd=()=>requestAnimationFrame(()=>$('#thread')?.lastElementChild?.scrollIntoView({behavior:'smooth',block:'end'}));
 function draft(){const s=S_();try{sessionStorage.setItem('trio.draft.'+s.id,$('#dir').value)}catch{}}
 
-function bindMain(){
+function bindMain(){renderDocs();
   const s=S_();ro.disconnect();ro.observe($('#svg'));
   $('#svg').onclick=e=>{const g=e.target.closest('[data-go]');if(g)document.getElementById('m-'+g.dataset.go)?.scrollIntoView({behavior:'smooth',block:'center'})};
   $('#quick').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;quick=+b.dataset.q;$('#quick').querySelectorAll('button').forEach((x,i)=>x.classList.toggle('on',i===quick))};
@@ -436,7 +465,7 @@ function bindMain(){
   $('#stop').onclick=()=>ctrl?.abort();
   $('#toTop').onclick=()=>{scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
   topBtn();
-  $('#tDel').onclick=()=>{if($('#tDel').dataset.ok){S=S.filter(x=>x!==s);save();cur=S[0]?.id||null;render()}else{$('#tDel').dataset.ok=1;$('#tDel').textContent='Confirmer la suppression'}};
+  $('#tDel').onclick=()=>{if($('#tDel').dataset.ok){(s.docs||[]).forEach(d=>idb.del(d.id).catch(()=>{}));S=S.filter(x=>x!==s);save();cur=S[0]?.id||null;render()}else{$('#tDel').dataset.ok=1;$('#tDel').textContent='Confirmer la suppression'}};
   $('#tEdit').onclick=()=>openNew(s);
   $('#tLearn').onclick=()=>learn(s);
   $('#tCopy').onclick=()=>copy(`# ${s.title}\nFormat : ${s.mode}\nObjectif : ${s.goal}\n\n`+transcript(s),'Compte rendu copié');
@@ -490,6 +519,81 @@ $('#impFile').onchange=async e=>{try{const raw=JSON.parse(await e.target.files[0
   if(raw.memoire&&typeof raw.memoire==='object'){for(const k of ['shared','cl','gp']){const v=String(raw.memoire[k]||'').trim();if(v&&!M[k].includes(v))M[k]=(M[k].trim()?M[k].trim()+'\n':'')+v}ls.set('trio.memory',M)}
   let n=0;for(const x of arr)if(x&&x.id&&Array.isArray(x.msgs)&&!S.some(y=>y.id===x.id)){S.push(x);n++}save();render();toast(n+' défi(s) importé(s)')}catch{toast('Fichier non reconnu')}e.target.value=''};
 
+/* ---------- documents ---------- */
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('trio',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=async(mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction('docs',mode);const r=fn(t.objectStore('docs'));t.oncomplete=()=>res(r?.result);t.onerror=()=>rej(t.error)})};
+  return {get:k=>tx('readonly',st=>st.get(k)),set:(k,v)=>tx('readwrite',st=>st.put(v,k)),del:k=>tx('readwrite',st=>st.delete(k))}})();
+const KIND={image:'Image',pdf:'PDF',text:'Texte',link:'Lien'};
+const b64=buf=>{const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode.apply(null,a.subarray(i,i+32768));return btoa(s)};
+function loadLib(src,cdn,glob){return window[glob]?Promise.resolve(window[glob]):new Promise((res,rej)=>{const tryLoad=(u,next)=>{const e=document.createElement('script');e.src=u;e.onload=()=>window[glob]?res(window[glob]):next();e.onerror=next;document.head.appendChild(e)};tryLoad(src,()=>tryLoad(cdn,()=>rej(new Error('Lecteur de fichier indisponible'))))})}
+async function readFile(f){
+  const n=f.name.toLowerCase(),t=f.type;
+  if(t.startsWith('image/')){
+    const url=URL.createObjectURL(f);try{const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('Image illisible'));i.src=url});
+      const k=Math.min(1,1568/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
+      const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+      const data=c.toDataURL('image/jpeg',0.85).split(',')[1];return {kind:'image',mime:'image/jpeg',data,tok:Math.round(w*h/750)}}finally{URL.revokeObjectURL(url)}}
+  if(t==='application/pdf'||n.endsWith('.pdf')){
+    if(f.size>20e6)throw new Error('PDF trop lourd (20 Mo maximum)');
+    const buf=await f.arrayBuffer();const pages=(new TextDecoder('latin1').decode(buf).match(/\/Type\s*\/Page[^s]/g)||[]).length||1;
+    return {kind:'pdf',mime:'application/pdf',data:b64(buf),tok:pages*2000,pages}}
+  if(n.endsWith('.docx')){const m=await loadLib('lib/mammoth.browser.min.js','https://cdn.jsdelivr.net/npm/mammoth@1.13.1/mammoth.browser.min.js','mammoth');
+    const r=await m.extractRawText({arrayBuffer:await f.arrayBuffer()});return textDoc(r.value)}
+  if(/\.(xlsx|xlsm|xls|ods)$/.test(n)){const X=await loadLib('lib/xlsx.mini.min.js','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.mini.min.js','XLSX');
+    const wb=X.read(new Uint8Array(await f.arrayBuffer()),{type:'array'});return textDoc(wb.SheetNames.map(sn=>`Feuille « ${sn} » :\n`+X.utils.sheet_to_csv(wb.Sheets[sn],{FS:';'})).join('\n\n'))}
+  if(t.startsWith('text/')||/\.(txt|md|csv|tsv|json|html?|xml|rtf)$/.test(n))return textDoc(await f.text());
+  throw new Error('Format non pris en charge : images, PDF, Word (.docx), Excel (.xlsx), textes et CSV');
+}
+function textDoc(t){t=String(t||'').trim();if(!t)throw new Error('Aucun texte trouvé dans ce fichier');if(t.length>300000)t=t.slice(0,300000)+'\n[… tronqué]';return {kind:'text',text:t,tok:Math.round(t.length/4)}}
+async function addDoc(s,meta,content){
+  const d={id:uid(),on:true,at:Date.now(),...meta};await idb.set(d.id,content);
+  (s.docs=s.docs||[]).push(d);s.msgs.push({id:uid(),at:Date.now(),who:'chef',text:`Pièce jointe ajoutée : ${d.name}${d.url?' ('+d.url+')':''}`,star:false,dir:''});save(s);
+  if(S_()===s){renderDocs();renderThread();renderList()}
+}
+async function loadDocs(s){const out=[];for(const d of (s.docs||[]).filter(d=>d.on&&!d.busy)){const c=await idb.get(d.id);if(c)out.push({...d,...c})}return out}
+function docList(s){const a=(s.docs||[]).filter(d=>d.on&&!d.busy);return a.length?'\n\nDocuments joints par le chef (fournis dans le message, à exploiter et à citer par leur nom) :\n'+a.map(d=>`- ${d.name} (${KIND[d.kind]})`).join('\n'):''}
+function partsCl(user,att){if(!att||!att.length)return user;const p=[];
+  for(const d of att){if(d.kind==='image'){p.push({type:'text',text:`Image jointe : ${d.name}`});p.push({type:'image',source:{type:'base64',media_type:d.mime,data:d.data}})}
+    else if(d.kind==='pdf')p.push({type:'document',title:d.name,source:{type:'base64',media_type:'application/pdf',data:d.data}});
+    else p.push({type:'text',text:`<document nom="${d.name}"${d.url?` source="${d.url}"`:''}>\n${d.text}\n</document>`})}
+  p[p.length-1].cache_control={type:'ephemeral'};p.push({type:'text',text:user});return p}
+function partsGp(user,att){if(!att||!att.length)return user;const p=[];
+  for(const d of att){if(d.kind==='image'){p.push({type:'text',text:`Image jointe : ${d.name}`});p.push({type:'image_url',image_url:{url:`data:${d.mime};base64,${d.data}`}})}
+    else if(d.kind==='pdf')p.push({type:'file',file:{filename:d.name,file_data:`data:application/pdf;base64,${d.data}`}});
+    else p.push({type:'text',text:`<document nom="${d.name}"${d.url?` source="${d.url}"`:''}>\n${d.text}\n</document>`})}
+  p.push({type:'text',text:user});return p}
+function renderDocs(){
+  const s=S_(),box=document.getElementById('docs');if(!s||!box)return;const ds=s.docs||[];
+  const on=ds.filter(d=>d.on&&!d.busy),tok=on.reduce((a,d)=>a+(d.tok||0),0);
+  const pc=priceOf('claude'),pg=priceOf('chatgpt'),c=tok*((pc?pc[0]:0)+(pg?pg[0]:0))/1e6;
+  box.innerHTML=`<div class="docbar"><b>Documents${ds.length?' ('+ds.length+')':''}</b><button type="button" id="addFile">+ Fichier</button><button type="button" id="addLink">+ Lien</button><button type="button" id="addText">+ Texte</button>
+    <input type="file" id="fileIn" multiple hidden accept="image/*,.pdf,.docx,.xlsx,.xlsm,.xls,.ods,.txt,.md,.csv,.tsv,.json,.html,.htm,.xml"></div>`+
+   ds.map((d,i)=>`<div class="doc"><input type="checkbox" data-on="${i}" ${d.on?'checked':''} ${d.busy?'disabled':''} aria-label="Envoyer ${esc(d.name)} aux IA"><span class="nm">${esc(d.name)}<small>${d.busy?'Claude lit la page…':esc(KIND[d.kind]+(d.pages?' · '+d.pages+' p.':'')+' · ~'+fmtTok(d.tok)+' tokens')}</small></span><button type="button" data-view="${i}">Voir</button><button type="button" data-rm="${i}">Retirer</button></div>`).join('')+
+   (on.length?`<p class="note" style="margin:6px 0 0">Les documents cochés sont envoyés aux deux IA à chaque tour : ~${fmtTok(tok)} tokens, ~${usd(c)} par aller-retour au plus (moins grâce au cache de Claude et d'OpenAI). Décoche ceux dont tu n'as plus besoin.</p>`:'');
+  $('#addFile').onclick=()=>$('#fileIn').click();
+  $('#fileIn').onchange=async e=>{const fs=[...e.target.files];e.target.value='';for(const f of fs){try{toast('Lecture de '+f.name+'…');const r=await readFile(f);const {data,text,...meta}=r;await addDoc(s,{name:f.name,...meta},{data,text})}catch(err){toast(f.name+' : '+(err.message||'illisible'))}}};
+  $('#addLink').onclick=()=>{$('#linkUrl').value='';$('#dLink').showModal()};
+  $('#addText').onclick=()=>{$('#txtName').value='';$('#txtBody').value='';$('#dText').showModal()};
+  box.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.rm){const i=+b.dataset.rm;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer';return}const d=ds[i];ds.splice(i,1);idb.del(d.id).catch(()=>{});save(s);renderDocs()}
+    if(b.dataset.view){const d=ds[+b.dataset.view],c=await idb.get(d.id).catch(()=>null);if(!c)return toast('Contenu introuvable sur cet appareil');
+      if(c.text){$('#viewT').textContent=d.name;$('#viewB').textContent=c.text;$('#viewCopy').onclick=()=>copy(c.text,'Texte copié');$('#dView').showModal()}else toast(d.kind==='pdf'?'PDF de '+fmtTok(d.pages)+' page(s), envoyé tel quel aux IA':'Image envoyée telle quelle aux IA')}};
+  box.onchange=e=>{const c=e.target.closest('[data-on]');if(!c)return;ds[+c.dataset.on].on=c.checked;save(s);renderDocs()};
+}
+$('#fText').onsubmit=async e=>{e.preventDefault();const s=S_();if(!s)return;try{const r=textDoc($('#txtBody').value);$('#dText').close();await addDoc(s,{name:$('#txtName').value.trim()||'Texte',kind:'text',tok:r.tok},{text:r.text})}catch(err){toast(err.message)}};
+$('#fLink').onsubmit=async e=>{e.preventDefault();const s=S_();if(!s)return;let url=$('#linkUrl').value.trim();if(!/^https?:\/\//i.test(url))url='https://'+url;$('#dLink').close();
+  const d={id:uid(),on:true,at:Date.now(),name:url.replace(/^https?:\/\//,'').slice(0,80),kind:'link',url,busy:true,tok:0};(s.docs=s.docs||[]).push(d);save(s);renderDocs();
+  const u={in:0,out:0,tools:[{type:'web_fetch_20260318',name:'web_fetch',max_uses:3}]};
+  try{const t=await callClaude('Tu lis des pages web pour un chef d\u2019orchestre humain et tu en restitues fidèlement le contenu utile.',
+    `Ouvre cette page avec l'outil web_fetch : ${url}\n\nRestitue en français, sans inventer, les informations utiles qu'elle contient (faits, chiffres, offres, conditions, noms, structure), en 300 à 900 mots. Première ligne : « Titre : » suivi du titre de la page. Si la page est inaccessible ou vide, réponds uniquement « INACCESSIBLE : » suivi de la raison.`,()=>{},new AbortController().signal,u);
+    if(/^\s*INACCESSIBLE/i.test(t)||!t.trim())throw new Error(t.trim()||'page vide');
+    const title=(t.match(/^\s*Titre\s*:\s*(.+)$/m)||[])[1];if(title)d.name=title.trim().slice(0,100);
+    await idb.set(d.id,{text:t.trim()});d.tok=Math.round(t.length/4);delete d.busy;
+    s.msgs.push({id:uid(),at:Date.now(),who:'chef',text:`Pièce jointe ajoutée : ${d.name} (${url})`,star:false,dir:''});toast('Lien ajouté');
+  }catch(err){const i=s.docs.indexOf(d);if(i>=0)s.docs.splice(i,1);toast('Lien illisible : '+String(err.message||err).slice(0,140))}
+  finally{if(u.in||u.out){const c=costOf('claude',u);if(c.usd)s.extra=(s.extra||0)+c.usd}save(s);if(S_()===s){renderDocs();renderThread();renderList()}}
+};
+
 /* ---------- mémoire ---------- */
 function memSize(){const n=(M.shared+M.cl+M.gp).length;const t=Math.round(n/4);
   const pc=priceOf('claude'),pg=priceOf('chatgpt');const c=((M.shared.length+M.cl.length)/4*(pc?pc[0]:0)+(M.shared.length+M.gp.length)/4*(pg?pg[0]:0))/1e6;
@@ -514,7 +618,7 @@ $('#fLearn').onsubmit=e=>{e.preventDefault();const t=$('#learnTxt').value.trim()
   M.shared=(M.shared.trim()?M.shared.trim()+'\n':'')+t;ls.set('trio.memory',M);$('#dLearn').close();updMemBtn();toast('Ajouté à la mémoire commune')};
 
 S=ls.get('trio.sessions',[]);if(!Array.isArray(S))S=[];
-S.forEach(s=>s.msgs.forEach(m=>delete m.pending));
+S.forEach(s=>{s.msgs.forEach(m=>delete m.pending);if(s.docs)s.docs=s.docs.filter(d=>!d.busy)});
 cur=ls.get('trio.cur',null);if(!S.some(x=>x.id===cur))cur=S[0]?.id||null;
 function topBtn(){document.getElementById('toTop')?.classList.toggle('on',scrollY>300)}
 addEventListener('scroll',topBtn,{passive:true});
