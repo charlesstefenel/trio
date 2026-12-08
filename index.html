@@ -127,8 +127,10 @@ select.mini{width:auto;min-height:44px}
   <div style="margin-top:auto;display:grid;gap:8px">
     <button id="memBtn" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Mémoire du trio</button>
     <button id="keysBtn" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Clés et modèles</button>
+    <button id="syncBtn" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Synchronisation</button>
     <div class="row"><button id="expBtn" style="flex:1;background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Exporter</button><label style="flex:1;margin:0"><span class="sr" style="display:none">Importer</span><input type="file" id="impFile" accept=".json" hidden><button type="button" id="impBtn" style="width:100%;background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Importer</button></label></div>
     <p id="store">Défis enregistrés dans ce navigateur.</p>
+    <p id="syncSt" style="font-size:13px" hidden></p>
     <p class="sig">Construire ensemble, un avenir durable</p>
   </div>
 </aside>
@@ -203,6 +205,20 @@ select.mini{width:auto;min-height:44px}
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Fermer</button><button class="pri">Enregistrer</button></div>
 </form></dialog>
 
+<dialog id="dSync"><form class="dlg" id="fSync">
+  <h3>Synchronisation iPhone ↔ ordinateur</h3>
+  <p class="note" style="margin:0">Tes défis, pièces jointes et la mémoire du trio sont copiés dans un dépôt GitHub <b>privé</b> qui t'appartient ; chaque appareil s'y aligne automatiquement. Gratuit. Les clés API Anthropic et OpenAI ne sont jamais copiées.</p>
+  <ol class="note" style="margin:8px 0 0;padding-inline-start:1.2em">
+   <li>Sur github.com, crée un dépôt <b>privé</b> nommé <code>trio-donnees</code>.</li>
+   <li>Réglages GitHub → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token : accès au seul dépôt <code>trio-donnees</code>, permission <b>Contents : Read and write</b>, expiration la plus longue.</li>
+   <li>Colle le jeton ci-dessous, sur l'iPhone <b>et</b> sur l'ordinateur.</li>
+  </ol>
+  <label for="syTok">Jeton GitHub (reste sur cet appareil, n'est envoyé qu'à api.github.com)</label><input id="syTok" type="password" autocomplete="off" placeholder="github_pat_…">
+  <label for="syRepo">Dépôt</label><input id="syRepo" autocomplete="off" spellcheck="false" placeholder="charlesstefenel/trio-donnees">
+  <p class="note" id="syRes" style="margin:8px 0 0"></p>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" id="syOff">Désactiver</button><button type="button" class="ghost" data-close>Fermer</button><button class="pri">Enregistrer et synchroniser</button></div>
+</form></dialog>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -233,7 +249,8 @@ let M=Object.assign({shared:'',cl:'',gp:''},ls.get('trio.memory',{}));
 let CFG=Object.assign({kCl:'',mCl:'claude-opus-5-5',kGp:'',mGp:'gpt-5',eGp:'low',eCl:'medium'},ls.get('trio.cfg',{}));
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)};
 const S_=()=>S.find(x=>x.id===cur);
-const save=s=>{if(s)s.upd=Date.now();ls.set('trio.sessions',S);updCost()};
+const save=s=>{if(s)s.upd=Date.now();ls.set('trio.sessions',S);updCost();syncSoon()};
+const saveMem=()=>{M.upd=Date.now();ls.set('trio.memory',M);syncSoon()};
 /* ---------- coûts ($ par million de tokens : envoyés, écrits) ---------- */
 const PRICES={'claude-opus-5-5':[4,20],'claude-opus-5':[5,25],'claude-sonnet-5-5':[2,10],'claude-sonnet-5':[2,10],'claude-haiku-5-5':[0.1,0.5],'claude-fable-5-2':[8,40],
  'gpt-5':[1.25,10],'gpt-5-mini':[0.25,2],'gpt-5-nano':[0.05,0.4]};
@@ -400,7 +417,7 @@ async function run(plan,budget=0){ // plan : [[who,dir,final?],...] ; budget en 
     if(!ok)break;
   }
   try{await wl?.release()}catch{}
-  busy=false;ctrl=null;setBusy();renderList();
+  busy=false;ctrl=null;setBusy();renderList();syncSoon(1500);
   if(stopped)toast(stopped+' : débat arrêté'+(fin>=0?' après la synthèse':'')+'.');
   if(budget&&$('#hint'))$('#hint').textContent=`Ce débat a coûté environ ${usd(spent)}.`;
 }
@@ -497,7 +514,7 @@ function bindMain(){renderDocs();
       ['claude','Coda : conclus pour le chef en quatre parties : 1) recommandation, 2) plan d\u2019action concret (qui, quoi, quand), 3) désaccords restants entre Claude et ChatGPT, 4) questions que le chef doit trancher.',true]],+$('#budget').value)};
   $('#toTop').onclick=()=>{scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
   topBtn();
-  $('#tDel').onclick=()=>{if($('#tDel').dataset.ok){(s.docs||[]).forEach(d=>idb.del(d.id).catch(()=>{}));S=S.filter(x=>x!==s);save();cur=S[0]?.id||null;render()}else{$('#tDel').dataset.ok=1;$('#tDel').textContent='Confirmer la suppression'}};
+  $('#tDel').onclick=()=>{if($('#tDel').dataset.ok){(s.docs||[]).forEach(d=>idb.del(d.id).catch(()=>{}));DEL[s.id]=Date.now();ls.set('trio.del',DEL);S=S.filter(x=>x!==s);save();cur=S[0]?.id||null;render()}else{$('#tDel').dataset.ok=1;$('#tDel').textContent='Confirmer la suppression'}};
   $('#tEdit').onclick=()=>openNew(s);
   $('#tLearn').onclick=()=>learn(s);
   $('#tCopy').onclick=()=>copy(`# ${s.title}\nFormat : ${s.mode}\nObjectif : ${s.goal}\n\n`+transcript(s),'Compte rendu copié');
@@ -556,7 +573,7 @@ $('#list').onclick=e=>{const b=e.target.closest('[data-id]');if(!b||busy)return;
 $('#expBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({defis:S,memoire:M},null,1)],{type:'application/json'}));a.download='trio-defis.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#impBtn').onclick=()=>$('#impFile').click();
 $('#impFile').onchange=async e=>{try{const raw=JSON.parse(await e.target.files[0].text());const arr=Array.isArray(raw)?raw:raw.defis;if(!Array.isArray(arr))throw 0;
-  if(raw.memoire&&typeof raw.memoire==='object'){for(const k of ['shared','cl','gp']){const v=String(raw.memoire[k]||'').trim();if(v&&!M[k].includes(v))M[k]=(M[k].trim()?M[k].trim()+'\n':'')+v}ls.set('trio.memory',M)}
+  if(raw.memoire&&typeof raw.memoire==='object'){for(const k of ['shared','cl','gp']){const v=String(raw.memoire[k]||'').trim();if(v&&!M[k].includes(v))M[k]=(M[k].trim()?M[k].trim()+'\n':'')+v}saveMem()}
   let n=0;for(const x of arr)if(x&&x.id&&Array.isArray(x.msgs)&&!S.some(y=>y.id===x.id)){S.push(x);n++}save();render();toast(n+' défi(s) importé(s)')}catch{toast('Fichier non reconnu')}e.target.value=''};
 
 /* ---------- documents ---------- */
@@ -590,7 +607,7 @@ async function addDoc(s,meta,content){
   (s.docs=s.docs||[]).push(d);s.msgs.push({id:uid(),at:Date.now(),who:'chef',text:`Pièce jointe ajoutée : ${d.name}${d.url?' ('+d.url+')':''}`,star:false,dir:''});save(s);
   if(S_()===s){renderDocs();renderThread();renderList()}
 }
-async function loadDocs(s){const out=[];for(const d of (s.docs||[]).filter(d=>d.on&&!d.busy)){const c=await idb.get(d.id);if(c)out.push({...d,...c})}return out}
+async function loadDocs(s){const out=[];for(const d of (s.docs||[]).filter(d=>d.on&&!d.busy)){const c=await getDoc(d.id);if(c)out.push({...d,...c})}return out}
 function docList(s){const a=(s.docs||[]).filter(d=>d.on&&!d.busy);return a.length?'\n\nDocuments joints par le chef (fournis dans le message, à exploiter et à citer par leur nom) :\n'+a.map(d=>`- ${d.name} (${KIND[d.kind]})`).join('\n'):''}
 function partsCl(user,att,tr){if(!(att&&att.length)&&!tr)return user;const p=[];att=att||[];
   for(const d of att){if(d.kind==='image'){p.push({type:'text',text:`Image jointe : ${d.name}`});p.push({type:'image',source:{type:'base64',media_type:d.mime,data:d.data}})}
@@ -619,7 +636,7 @@ function renderDocs(){
   $('#addText').onclick=()=>{$('#txtName').value='';$('#txtBody').value='';$('#dText').showModal()};
   box.onclick=async e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.rm){const i=+b.dataset.rm;if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Confirmer';return}const d=ds[i];ds.splice(i,1);idb.del(d.id).catch(()=>{});save(s);renderDocs()}
-    if(b.dataset.view){const d=ds[+b.dataset.view],c=await idb.get(d.id).catch(()=>null);if(!c)return toast('Contenu introuvable sur cet appareil');
+    if(b.dataset.view){const d=ds[+b.dataset.view],c=await getDoc(d.id).catch(()=>null);if(!c)return toast('Contenu introuvable sur cet appareil');
       if(c.text){$('#viewT').textContent=d.name;$('#viewB').textContent=c.text;$('#viewCopy').onclick=()=>copy(c.text,'Texte copié');$('#dView').showModal()}else toast(d.kind==='pdf'?'PDF de '+fmtTok(d.pages)+' page(s), envoyé tel quel aux IA':'Image envoyée telle quelle aux IA')}};
   box.onchange=e=>{const c=e.target.closest('[data-on]');if(!c)return;ds[+c.dataset.on].on=c.checked;save(s);renderDocs()};
 }
@@ -643,7 +660,7 @@ function memSize(){const n=(M.shared+M.cl+M.gp).length;const t=Math.round(n/4);
   return t?`Environ ${fmtTok(t)} tokens, soit ~${usd(c)} de plus par aller-retour.`:'Mémoire vide.'}
 $('#memBtn').onclick=()=>{$('#mShared').value=M.shared;$('#memCl').value=M.cl;$('#memGp').value=M.gp;$('#memSize').textContent=memSize();$('#dMem').showModal()};
 $('#fMem').oninput=()=>{const t={shared:$('#mShared').value,cl:$('#memCl').value,gp:$('#memGp').value};const o=M;M=t;$('#memSize').textContent=memSize();M=o};
-$('#fMem').onsubmit=e=>{e.preventDefault();M={shared:$('#mShared').value.trim(),cl:$('#memCl').value.trim(),gp:$('#memGp').value.trim()};ls.set('trio.memory',M);$('#dMem').close();updMemBtn();toast('Mémoire enregistrée')};
+$('#fMem').onsubmit=e=>{e.preventDefault();M={shared:$('#mShared').value.trim(),cl:$('#memCl').value.trim(),gp:$('#memGp').value.trim()};saveMem();$('#dMem').close();updMemBtn();toast('Mémoire enregistrée')};
 function updMemBtn(){const n=[M.shared,M.cl,M.gp].filter(x=>x.trim()).length;$('#memBtn').textContent='Mémoire du trio'+(n?' ✓':'')}
 async function learn(s){
   if(busy)return;if(!s.msgs.some(m=>!m.err&&m.who!=='chef'))return toast('Le défi est encore vide');
@@ -658,14 +675,67 @@ async function learn(s){
   finally{if(u.in||u.out){const c=costOf('claude',u);if(c.usd)s.extra=(s.extra||0)+c.usd;save(s)}busy=false;setBusy();$('#learnOk').disabled=false}
 }
 $('#fLearn').onsubmit=e=>{e.preventDefault();const t=$('#learnTxt').value.trim();if(!t||/rien de nouveau/i.test(t)){$('#dLearn').close();return}
-  M.shared=(M.shared.trim()?M.shared.trim()+'\n':'')+t;ls.set('trio.memory',M);$('#dLearn').close();updMemBtn();toast('Ajouté à la mémoire commune')};
+  M.shared=(M.shared.trim()?M.shared.trim()+'\n':'')+t;saveMem();$('#dLearn').close();updMemBtn();toast('Ajouté à la mémoire commune')};
 
 S=ls.get('trio.sessions',[]);if(!Array.isArray(S))S=[];
 S.forEach(s=>{s.msgs.forEach(m=>delete m.pending);if(s.docs)s.docs=s.docs.filter(d=>!d.busy)});
 cur=ls.get('trio.cur',null);if(!S.some(x=>x.id===cur))cur=S[0]?.id||null;
+
+/* ---- Synchronisation via un dépôt GitHub privé ---- */
+let SY=Object.assign({tok:'',repo:''},ls.get('trio.sync',{})),DEL=ls.get('trio.del',{}),UP=new Set(ls.get('trio.up',[])),syT=null,syRun=null,syAgain=false;
+const syOn=()=>!!(SY.tok&&SY.repo);
+const ghUrl=path=>`https://api.github.com/repos/${SY.repo.split('/').map(encodeURIComponent).join('/')}/contents/${path}`;
+const ghH=x=>({Authorization:'Bearer '+SY.tok,'X-GitHub-Api-Version':'2022-11-28',...x});
+const u8b64=str=>b64(new TextEncoder().encode(str));
+async function blobSha(str){const b=new TextEncoder().encode(str),h=new TextEncoder().encode('blob '+b.length+'\0'),all=new Uint8Array(h.length+b.length);all.set(h);all.set(b,h.length);return [...new Uint8Array(await crypto.subtle.digest('SHA-1',all))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function ghErr(r){let m='';try{m=(await r.json()).message||''}catch{}
+  if(r.status===401)return 'jeton refusé ou expiré';if(r.status===403)return 'jeton sans droit d’écriture sur ce dépôt'+(m?' ('+m+')':'');if(r.status===404)return 'dépôt introuvable ou jeton sans accès';return `GitHub ${r.status} ${m}`}
+async function ghGet(path){const r=await fetch(ghUrl(path)+'?t='+Date.now(),{headers:ghH({Accept:'application/vnd.github.raw+json'}),cache:'no-store'});
+  if(r.status===404){const t=await fetch(`https://api.github.com/repos/${SY.repo}`,{headers:ghH(),cache:'no-store'});if(!t.ok)throw new Error(await ghErr(t));return null}
+  if(!r.ok)throw new Error(await ghErr(r));return await r.text()}
+async function ghPut(path,text,sha,msg){const r=await fetch(ghUrl(path),{method:'PUT',headers:ghH({'Content-Type':'application/json'}),body:JSON.stringify({message:msg,content:u8b64(text),...(sha?{sha}:{})})});
+  if(r.status===409||r.status===422)return false;if(!r.ok)throw new Error(await ghErr(r));return true}
+function syStat(t,bad){const e=$('#syncSt');if(!e)return;e.hidden=!syOn()&&!bad;e.textContent=t;e.style.opacity=bad?1:.8;$('#syncBtn').textContent='Synchronisation'+(syOn()?(bad?' ⚠︎':' ✓'):'')}
+function merge(R){let changed=false;
+  for(const[k,v]of Object.entries(R.suppr||{}))if(!(DEL[k]>=v)){DEL[k]=v;changed=true}
+  const byId=new Map(S.map(x=>[x.id,x]));
+  for(const r of R.defis||[]){const l=byId.get(r.id);
+    if(!l){if(!(DEL[r.id]>=(r.upd||r.created||0))){S.push(r);changed=true}}
+    else if((r.upd||0)>(l.upd||0)&&!(busy&&r.id===cur)){S[S.indexOf(l)]=r;changed=true}}
+  const before=S.length;S=S.filter(x=>!(DEL[x.id]>=(x.upd||x.created||0)));if(S.length!==before)changed=true;
+  S.sort((a,b)=>(b.created||0)-(a.created||0));
+  if(R.memoire&&(R.memoire.upd||0)>(M.upd||0)){M=Object.assign({shared:'',cl:'',gp:''},R.memoire);ls.set('trio.memory',M);changed=true}
+  if(changed){ls.set('trio.sessions',S);ls.set('trio.del',DEL);if(!S.some(x=>x.id===cur))cur=S[0]?.id||null}
+  return changed}
+const clean=()=>S.map(x=>({...x,msgs:x.msgs.filter(m=>!m.pending),docs:(x.docs||[]).filter(d=>!d.busy)}));
+async function pushDocs(){for(const x of S)for(const d of x.docs||[]){if(d.busy||UP.has(d.id))continue;const c=await idb.get(d.id).catch(()=>null);if(!c)continue;
+  await ghPut(`docs/${d.id}.json`,JSON.stringify(c),null,'pièce '+d.name.slice(0,60));UP.add(d.id);ls.set('trio.up',[...UP])}}
+async function getDoc(id){let c=await idb.get(id).catch(()=>null);if(c||!syOn())return c;
+  try{const t=await ghGet(`docs/${id}.json`);if(t){c=JSON.parse(t);await idb.set(id,c).catch(()=>{});UP.add(id);ls.set('trio.up',[...UP])}}catch{}return c}
+async function syncNow(){if(!syOn())return;if(syRun){syAgain=true;return syRun}
+  syRun=(async()=>{try{if(busy){syncSoon(4000);return}syStat('Synchronisation…');
+    for(let i=0;i<4;i++){const t=await ghGet('trio.json');let R={};if(t){try{R=JSON.parse(t)}catch{}}
+      const sha=t==null?null:await blobSha(t);
+      if(merge(R)){if(!busy)render();updMemBtn()}
+      const out=JSON.stringify({v:1,defis:clean(),memoire:M,suppr:DEL},null,0);
+      if(t===out)break;
+      if(await ghPut('trio.json',out,sha,'Trio '+new Date().toISOString().slice(0,16)))break;
+      if(i===3)throw new Error('conflit répété, nouvel essai plus tard')}
+    await pushDocs();
+    syStat('Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}))}
+  catch(e){syStat('Synchronisation impossible : '+String(e.message||e).replace(/^TypeError: /,'').slice(0,120),1)}
+  finally{syRun=null;if(syAgain){syAgain=false;syncSoon(500)}}})();return syRun}
+function syncSoon(ms=3000){if(!syOn())return;clearTimeout(syT);syT=setTimeout(syncNow,ms)}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon(300)});
+addEventListener('online',()=>syncSoon(300));
+$('#syncBtn').onclick=()=>{$('#syTok').value=SY.tok;$('#syRepo').value=SY.repo||'charlesstefenel/trio-donnees';$('#syRes').textContent=syOn()?($('#syncSt').textContent||''):'Synchronisation désactivée sur cet appareil.';$('#dSync').showModal()};
+$('#fSync').onsubmit=async e=>{e.preventDefault();SY={tok:$('#syTok').value.trim(),repo:$('#syRepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/$/g,'')};
+  if(!/^[\w.-]+\/[\w.-]+$/.test(SY.repo))return $('#syRes').textContent='Dépôt attendu sous la forme propriétaire/nom.';
+  ls.set('trio.sync',SY);$('#syRes').textContent='Synchronisation…';await syncNow();$('#syRes').textContent=$('#syncSt').textContent;if(!$('#syncBtn').textContent.includes('⚠'))setTimeout(()=>$('#dSync').close(),900)};
+$('#syOff').onclick=()=>{SY={tok:'',repo:SY.repo};ls.set('trio.sync',SY);syStat('');$('#syncSt').hidden=true;$('#syRes').textContent='Désactivée sur cet appareil. Les données déjà copiées restent dans le dépôt.'};
 function topBtn(){document.getElementById('toTop')?.classList.toggle('on',scrollY>300)}
 addEventListener('scroll',topBtn,{passive:true});
-render();updCost();updMemBtn();if(!CFG.kCl||!CFG.kGp)setTimeout(openKeys,300);
+render();updCost();updMemBtn();if(syOn()){syStat('');syncSoon(200)}if(!CFG.kCl||!CFG.kGp)setTimeout(openKeys,300);
 }
 </script>
 </body>
