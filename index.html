@@ -107,6 +107,7 @@ select.mini{width:auto;min-height:44px}
   <button class="pri" id="newBtn" style="background:#fff;color:#3a0c1f">+ Nouveau défi</button>
   <div class="list" id="list"></div>
   <div style="margin-top:auto;display:grid;gap:8px">
+    <button id="memBtn" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Mémoire du trio</button>
     <button id="keysBtn" style="background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Clés et modèles</button>
     <div class="row"><button id="expBtn" style="flex:1;background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Exporter</button><label style="flex:1;margin:0"><span class="sr" style="display:none">Importer</span><input type="file" id="impFile" accept=".json" hidden><button type="button" id="impBtn" style="width:100%;background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25)">Importer</button></label></div>
     <p id="store">Défis enregistrés dans ce navigateur.</p>
@@ -125,6 +126,23 @@ select.mini{width:auto;min-height:44px}
   <label for="nCl">Domaine confié à Claude</label><textarea id="nCl" rows="2"></textarea>
   <label for="nGp">Domaine confié à ChatGPT</label><textarea id="nGp" rows="2"></textarea>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Annuler</button><button class="pri" id="nOk">Créer</button></div>
+</form></dialog>
+
+<dialog id="dMem"><form class="dlg" id="fMem">
+  <h3>Mémoire du trio</h3>
+  <p class="note" style="margin:0">Ce que tu écris ici est rappelé à Claude et à ChatGPT au début de chaque tour, dans tous les défis. Les mémoires des apps Claude et ChatGPT ne sont pas accessibles par l'API : recopie-les ici une fois.</p>
+  <label for="mShared">Mémoire commune — toi, ton entreprise, tes préférences, décisions durables</label><textarea id="mShared" rows="7" placeholder="Ex. : Je dirige une PME du BTP de 40 personnes. Je préfère des réponses chiffrées et des plans d'action courts…"></textarea>
+  <label for="memCl">Mémoire propre à Claude</label><textarea id="memCl" rows="4" placeholder="Colle ici ce que l'app Claude sait de toi (Réglages → Capacités → Mémoire)."></textarea>
+  <label for="memGp">Mémoire propre à ChatGPT</label><textarea id="memGp" rows="4" placeholder="Colle ici tes souvenirs ChatGPT (Réglages → Personnalisation → Mémoire → Gérer)."></textarea>
+  <p class="note" id="memSize" style="margin:6px 0 0"></p>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Fermer</button><button class="pri">Enregistrer</button></div>
+</form></dialog>
+
+<dialog id="dLearn"><form class="dlg" id="fLearn">
+  <h3>Mémoriser ce défi</h3>
+  <p class="note" style="margin:0" id="learnNote">Claude relit le défi et propose ce qui mérite d'être retenu pour les prochains. Corrige ou supprime librement avant d'ajouter.</p>
+  <textarea id="learnTxt" rows="9"></textarea>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Annuler</button><button class="pri" id="learnOk">Ajouter à la mémoire commune</button></div>
 </form></dialog>
 
 <dialog id="dKeys"><form class="dlg keys" id="fKeys">
@@ -168,6 +186,7 @@ const QUICK=[
 const REACT='Réagis à la dernière intervention de l’autre IA : dis ce que tu retiens, ce que tu contestes et ce que tu ajoutes depuis ton domaine. Fais avancer vers l’objectif.';
 let S=[],cur=null,busy=false,quick=0,editing=null,ctrl=null;
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let M=Object.assign({shared:'',cl:'',gp:''},ls.get('trio.memory',{}));
 let CFG=Object.assign({kCl:'',mCl:'claude-opus-5-5',kGp:'',mGp:'gpt-5',eGp:'low'},ls.get('trio.cfg',{}));
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)};
 const S_=()=>S.find(x=>x.id===cur);
@@ -182,9 +201,9 @@ function costOf(who,u){const p=priceOf(who);return {in:u.in||0,out:u.out||0,mode
 const fmtTok=n=>Number(n||0).toLocaleString('fr-FR');
 const usd=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:v<1?3:2,maximumFractionDigits:v<1?3:2})+'\u00a0$';
 const sumCost=list=>{let t=0,unk=false;for(const m of list)if(m.cost){if(m.cost.usd==null)unk=true;else t+=m.cost.usd}return {t,unk}};
-function costLine(s){const c=sumCost(s.msgs);return 'Coût estimé du défi : '+usd(c.t)+(c.unk?' (hors modèles sans prix)':'')}
+function costLine(s){const c=sumCost(s.msgs);return 'Coût estimé du défi : '+usd(c.t+(s.extra||0))+(c.unk?' (hors modèles sans prix)':'')}
 function updCost(){const s=S_();const e=document.getElementById('sCost');if(e&&s)e.textContent=costLine(s);
-  const all=sumCost(S.flatMap(x=>x.msgs));const st=document.getElementById('store');if(st)st.textContent='Défis enregistrés dans ce navigateur. Total estimé, tous défis : '+usd(all.t)+'.'}
+  const all=sumCost(S.flatMap(x=>x.msgs));const st=document.getElementById('store');if(st)st.textContent='Défis enregistrés dans ce navigateur. Total estimé, tous défis : '+usd(all.t+S.reduce((a,x)=>a+(x.extra||0),0))+'.'}
 
 function md(t){
   const lines=esc(t).split('\n');let h='',ul=false;
@@ -201,6 +220,11 @@ function md(t){
 
 /* ---------- prompts ---------- */
 const transcript=s=>s.msgs.filter(m=>!m.err).map(m=>`[${NAMES[m.who]}${m.star?' ★ retenu':''}]${m.dir?' (consigne : '+m.dir+')':''}\n${m.text}`).join('\n\n');
+function memBlock(me){
+  const own=(me==='claude'?M.cl:M.gp).trim(),sh=M.shared.trim();
+  if(!own&&!sh)return '';
+  return `\n\nMémoire permanente du chef (contexte à utiliser sans le réciter ; en cas de conflit, la transcription et les consignes du chef priment) :`+(sh?`\n--- Mémoire commune ---\n${sh}`:'')+(own?`\n--- Ce que tu sais déjà du chef ---\n${own}`:'');
+}
 function brief(s,me){
   const other=me==='claude'?'chatgpt':'claude';
   return `Tu es ${NAMES[me]}, dans un atelier de travail à trois voix : un chef d'orchestre humain, Claude et ChatGPT. Le chef dirige ; les deux IA se challengent pour produire le meilleur résultat, chacune dans son domaine. Tu dialogues réellement avec ${NAMES[other]} : ses messages apparaissent dans la transcription.
@@ -211,7 +235,7 @@ Format : ${s.mode}
 Ton domaine : ${me==='claude'?s.cl:s.gp}
 Domaine de ${NAMES[other]} : ${me==='claude'?s.gp:s.cl}
 
-Règles : réponds en français ; apporte ce que tu fais de mieux dans ton domaine ; ne répète pas ce qui a déjà été dit ; si tu n'es pas d'accord avec ${NAMES[other]}, dis-le et argumente ; sois concret, structuré et raisonnablement concis (300 mots environ sauf demande contraire) ; ne parle pas à la place des autres. Le chef tranche.`;
+Règles : réponds en français ; apporte ce que tu fais de mieux dans ton domaine ; ne répète pas ce qui a déjà été dit ; si tu n'es pas d'accord avec ${NAMES[other]}, dis-le et argumente ; sois concret, structuré et raisonnablement concis (300 mots environ sauf demande contraire) ; ne parle pas à la place des autres. Le chef tranche.`+memBlock(me);
 }
 const userMsg=(s,dir)=>(s.msgs.length?'Transcription de la séance :\n\n'+transcript(s)+'\n\n':'')+'Consigne du chef pour ce tour : '+(dir||'Donne ta contribution.');
 
@@ -328,7 +352,7 @@ function render(){
   }
   $('#main').innerHTML=`
   <div class="head"><div><h2>${esc(s.title)}</h2><div class="meta">${esc(s.mode)}${s.goal?' · Objectif : '+esc(s.goal):''} · ${esc(CFG.mCl)} × ${esc(CFG.mGp)}<br><span id="sCost">${costLine(s)}</span></div></div>
-   <div class="tools"><button id="tEdit">Modifier</button><button id="tCopy">Copier le compte rendu</button><button id="tDel" class="ghost">Supprimer</button></div></div>
+   <div class="tools"><button id="tLearn">Mémoriser ce défi</button><button id="tEdit">Modifier</button><button id="tCopy">Copier le compte rendu</button><button id="tDel" class="ghost">Supprimer</button></div></div>
   <div class="score"><div class="fig"><svg id="svg" role="img" aria-label="Partition des prises de parole"></svg></div></div>
   <div class="roles"><div class="role"><b>Toi · chef</b>Tu fixes le cap, distribues la parole et tranches.</div><div class="role c"><b>Claude</b>${esc(s.cl)}</div><div class="role g"><b>ChatGPT</b>${esc(s.gp)}</div></div>
   <div class="thread" id="thread"></div>
@@ -394,6 +418,7 @@ function bindMain(){
   $('#stop').onclick=()=>ctrl?.abort();
   $('#tDel').onclick=()=>{if($('#tDel').dataset.ok){S=S.filter(x=>x!==s);save();cur=S[0]?.id||null;render()}else{$('#tDel').dataset.ok=1;$('#tDel').textContent='Confirmer la suppression'}};
   $('#tEdit').onclick=()=>openNew(s);
+  $('#tLearn').onclick=()=>learn(s);
   $('#tCopy').onclick=()=>copy(`# ${s.title}\nFormat : ${s.mode}\nObjectif : ${s.goal}\n\n`+transcript(s),'Compte rendu copié');
   $('#thread').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,m=s.msgs[i];
     if(b.dataset.a==='star'){m.star=!m.star;save(s);renderThread()}
@@ -439,15 +464,39 @@ $('#fNew').onsubmit=e=>{e.preventDefault();
   $('#dNew').close();render()};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 $('#list').onclick=e=>{const b=e.target.closest('[data-id]');if(!b||busy)return;cur=b.dataset.id;ls.set('trio.cur',cur);render()};
-$('#expBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='trio-defis.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+$('#expBtn').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({defis:S,memoire:M},null,1)],{type:'application/json'}));a.download='trio-defis.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('#impBtn').onclick=()=>$('#impFile').click();
-$('#impFile').onchange=async e=>{try{const arr=JSON.parse(await e.target.files[0].text());if(!Array.isArray(arr))throw 0;
+$('#impFile').onchange=async e=>{try{const raw=JSON.parse(await e.target.files[0].text());const arr=Array.isArray(raw)?raw:raw.defis;if(!Array.isArray(arr))throw 0;
+  if(raw.memoire&&typeof raw.memoire==='object'){for(const k of ['shared','cl','gp']){const v=String(raw.memoire[k]||'').trim();if(v&&!M[k].includes(v))M[k]=(M[k].trim()?M[k].trim()+'\n':'')+v}ls.set('trio.memory',M)}
   let n=0;for(const x of arr)if(x&&x.id&&Array.isArray(x.msgs)&&!S.some(y=>y.id===x.id)){S.push(x);n++}save();render();toast(n+' défi(s) importé(s)')}catch{toast('Fichier non reconnu')}e.target.value=''};
+
+/* ---------- mémoire ---------- */
+function memSize(){const n=(M.shared+M.cl+M.gp).length;const t=Math.round(n/4);
+  const pc=priceOf('claude'),pg=priceOf('chatgpt');const c=((M.shared.length+M.cl.length)/4*(pc?pc[0]:0)+(M.shared.length+M.gp.length)/4*(pg?pg[0]:0))/1e6;
+  return t?`Environ ${fmtTok(t)} tokens, soit ~${usd(c)} de plus par aller-retour.`:'Mémoire vide.'}
+$('#memBtn').onclick=()=>{$('#mShared').value=M.shared;$('#memCl').value=M.cl;$('#memGp').value=M.gp;$('#memSize').textContent=memSize();$('#dMem').showModal()};
+$('#fMem').oninput=()=>{const t={shared:$('#mShared').value,cl:$('#memCl').value,gp:$('#memGp').value};const o=M;M=t;$('#memSize').textContent=memSize();M=o};
+$('#fMem').onsubmit=e=>{e.preventDefault();M={shared:$('#mShared').value.trim(),cl:$('#memCl').value.trim(),gp:$('#memGp').value.trim()};ls.set('trio.memory',M);$('#dMem').close();updMemBtn();toast('Mémoire enregistrée')};
+function updMemBtn(){const n=[M.shared,M.cl,M.gp].filter(x=>x.trim()).length;$('#memBtn').textContent='Mémoire du trio'+(n?' ✓':'')}
+async function learn(s){
+  if(busy)return;if(!s.msgs.some(m=>!m.err&&m.who!=='chef'))return toast('Le défi est encore vide');
+  $('#learnTxt').value='';$('#learnNote').textContent='Claude relit le défi…';$('#learnOk').disabled=true;$('#dLearn').showModal();
+  busy=true;setBusy();const u={in:0,out:0};
+  try{
+    const t=await callClaude('Tu aides un chef d\u2019orchestre humain à tenir la mémoire durable de son atelier de travail avec deux IA.',
+`Mémoire actuelle :\n${M.shared||'(vide)'}\n\nDéfi : ${s.title}\nObjectif : ${s.goal||'(non précisé)'}\n\nTranscription :\n\n${transcript(s)}\n\nExtrais uniquement les informations durables utiles pour de futurs défis : faits sur le chef et son activité, préférences de travail, décisions prises, chiffres de référence. Privilégie ce que le chef a dit ou validé (★). N'inclus ni les idées non retenues ni ce qui figure déjà dans la mémoire. Réponds seulement par une liste de puces courtes commençant par « - », en français. S'il n'y a rien de durable, réponds « - (rien de nouveau) ».`,
+      x=>{$('#learnTxt').value=x},new AbortController().signal,u);
+    $('#learnTxt').value=t.trim();$('#learnNote').textContent='Proposition de Claude. Corrige ou supprime librement avant d\u2019ajouter.';
+  }catch(e){$('#learnNote').textContent=e.message||'Claude n\u2019a pas pu répondre.'}
+  finally{if(u.in||u.out){const c=costOf('claude',u);if(c.usd)s.extra=(s.extra||0)+c.usd;save(s)}busy=false;setBusy();$('#learnOk').disabled=false}
+}
+$('#fLearn').onsubmit=e=>{e.preventDefault();const t=$('#learnTxt').value.trim();if(!t||/rien de nouveau/i.test(t)){$('#dLearn').close();return}
+  M.shared=(M.shared.trim()?M.shared.trim()+'\n':'')+t;ls.set('trio.memory',M);$('#dLearn').close();updMemBtn();toast('Ajouté à la mémoire commune')};
 
 S=ls.get('trio.sessions',[]);if(!Array.isArray(S))S=[];
 S.forEach(s=>s.msgs.forEach(m=>delete m.pending));
 cur=ls.get('trio.cur',null);if(!S.some(x=>x.id===cur))cur=S[0]?.id||null;
-render();updCost();if(!CFG.kCl||!CFG.kGp)setTimeout(openKeys,300);
+render();updCost();updMemBtn();if(!CFG.kCl||!CFG.kGp)setTimeout(openKeys,300);
 }
 </script>
 </body>
