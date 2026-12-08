@@ -8,6 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Trio">
 <meta name="theme-color" content="#5a1430">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
@@ -91,6 +94,8 @@ dialog::backdrop{background:rgba(20,10,15,.55)}
 aside{position:sticky;top:0;height:100vh}@media(max-width:800px){aside{position:static;height:auto}}
 .toast{bottom:auto;top:16px}
 .who{flex-wrap:wrap}
+.body ol{padding-inline-start:1.4em;margin:.4em 0}.body hr{border:0;border-top:1px solid var(--line);margin:.8em 0}.body a{color:inherit}
+.tbl{overflow-x:auto;margin:.6em 0}.tbl table{border-collapse:collapse;font-size:14px;min-width:100%}.tbl th,.tbl td{border:1px solid var(--line);padding:5px 8px;text-align:start;vertical-align:top}.tbl th{background:var(--soft)}
 .docs{margin:10px max(3vw,16px) 0;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px}
 .docbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.docbar b{margin-inline-end:auto}
 .docbar button{min-height:38px;font-size:14px}
@@ -100,7 +105,8 @@ aside{position:sticky;top:0;height:100vh}@media(max-width:800px){aside{position:
 .totop{position:absolute;right:max(3vw,16px);top:-60px;min-height:44px;border-radius:22px;background:var(--curtain);color:#fff;border:0;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}.totop.on{opacity:1;pointer-events:auto}
 @media(prefers-reduced-motion:reduce){.totop{transition:none}}
 @media(max-width:600px){.desk{padding:8px 12px;gap:6px}.quick{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.quick button{flex:none;min-height:34px}
- .act{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.act button,.act select{min-height:42px;padding:0 8px;width:100%}.act .note{grid-column:1/-1}.desk textarea{min-height:48px}}.cost{color:var(--mute);font-size:13px;font-weight:400}
+ .act{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.act button,.act select{min-height:42px;padding:0 8px;width:100%}.act .note{grid-column:1/-1}.desk textarea{min-height:48px}}.cost{color:var(--mute);font-size:13px;font-weight:400;order:3;flex-basis:100%}
+.dir{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.dir.open{display:block}
 .msg.err{border-inline-start-color:#c0392b}
 .keys{display:grid;gap:2px}
 .ok{color:var(--gp);font-weight:600}.ko{color:#c0392b;font-weight:600}
@@ -133,6 +139,8 @@ select.mini{width:auto;min-height:44px}
   <select id="nMode"><option>Défi croisé</option><option>Débat contradictoire</option><option>Co-construction</option><option>Revue critique</option><option>Brainstorm</option></select>
   <label for="nCl">Domaine confié à Claude</label><textarea id="nCl" rows="2"></textarea>
   <label for="nGp">Domaine confié à ChatGPT</label><textarea id="nGp" rows="2"></textarea>
+  <p class="note" style="margin:6px 0 4px">Duos prêts à l'emploi :</p><div class="chips" id="duos"></div>
+  <label for="nLen">Longueur des réponses</label><select id="nLen"><option value="court">Courtes (~150 mots) — idéal sur iPhone</option><option value="normal">Normales (~300 mots)</option><option value="long">Développées (~600 mots)</option></select>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Annuler</button><button class="pri" id="nOk">Créer</button></div>
 </form></dialog>
 
@@ -211,6 +219,7 @@ const QUICK=[
  ['Challenger','Challenge la dernière intervention de l’autre IA : points faibles, angles morts, ce que tu ferais mieux.'],
  ['Contre-argumenter','Prends le contre-pied de la position dominante et défends-le sérieusement.'],
  ['Approfondir','Approfondis le point le plus prometteur avec des éléments concrets.'],
+ ['Livrable','Rédige le livrable final demandé par l\u2019objectif, complet et prêt à l\u2019emploi, en intégrant les décisions du chef et les idées retenues (★).'],
  ['Synthétiser','Fais une synthèse : points d’accord, désaccords restants, décisions proposées, prochaines étapes. Appuie-toi surtout sur les messages retenus (★).']];
 const REACT='Réagis à la dernière intervention de l’autre IA : dis ce que tu retiens, ce que tu contestes et ce que tu ajoutes depuis ton domaine. Fais avancer vers l’objectif.';
 let S=[],cur=null,busy=false,quick=0,editing=null,ctrl=null;
@@ -234,21 +243,28 @@ function costLine(s){const c=sumCost(s.msgs);return 'Coût estimé du défi : '+
 function updCost(){const s=S_();const e=document.getElementById('sCost');if(e&&s)e.textContent=costLine(s);
   const all=sumCost(S.flatMap(x=>x.msgs));const st=document.getElementById('store');if(st)st.textContent='Défis enregistrés dans ce navigateur. Total estimé, tous défis : '+usd(all.t+S.reduce((a,x)=>a+(x.extra||0),0))+'.'}
 
+const inl=l=>l.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s).,;:!?]|$)/g,'$1<i>$2</i>').replace(/`([^`]+)`/g,'<code>$1</code>')
+  .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>').replace(/(^|[\s(])(https:\/\/[^\s<)]+)/g,'$1<a href="$2" target="_blank" rel="noopener">$2</a>');
 function md(t){
-  const lines=esc(t).split('\n');let h='',ul=false;
-  for(let l of lines){
-    l=l.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>');
-    const li=l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
-    if(li){if(!ul){h+='<ul>';ul=true}h+='<li>'+li[1]+'</li>';continue}
-    if(ul){h+='</ul>';ul=false}
+  const lines=esc(t).split('\n');let h='',list='',tb=null;
+  const close=()=>{if(list){h+='</'+list+'>';list=''}if(tb){h+='<div class="tbl"><table>'+tb.map((r,i)=>'<tr>'+r.map(c=>i?'<td>'+inl(c)+'</td>':'<th>'+inl(c)+'</th>').join('')+'</tr>').join('')+'</table></div>';tb=null}};
+  for(const l of lines){
+    const tr=l.trim();
+    if(/^\|.*\|$/.test(tr)){if(list){h+='</'+list+'>';list=''}if(/^\|[\s:|-]+\|$/.test(tr))continue;(tb=tb||[]).push(tr.slice(1,-1).split('|').map(c=>c.trim()));continue}
+    if(tb)close();
+    const ul=l.match(/^\s*[-*•]\s+(.*)/),ol=l.match(/^\s*\d+[.)]\s+(.*)/);
+    if(ul||ol){const k=ul?'ul':'ol';if(list!==k){close();h+='<'+k+'>';list=k}h+='<li>'+inl((ul||ol)[1])+'</li>';continue}
+    close();
     const hd=l.match(/^#{1,6}\s+(.*)/);
-    if(hd)h+='<h4>'+hd[1]+'</h4>';else if(l.trim())h+='<p>'+l+'</p>';
+    if(hd)h+='<h4>'+inl(hd[1])+'</h4>';else if(/^\s*(-{3,}|\*{3,})\s*$/.test(l))h+='<hr>';else if(tr)h+='<p>'+inl(l)+'</p>';
   }
-  return h+(ul?'</ul>':'');
+  close();return h;
 }
 
 /* ---------- prompts ---------- */
-const transcript=s=>s.msgs.filter(m=>!m.err).map(m=>`[${NAMES[m.who]}${m.star?' ★ retenu':''}]${m.dir?' (consigne : '+m.dir+')':''}\n${m.text}`).join('\n\n');
+const trItem=m=>`[${NAMES[m.who]}${m.star?' ★ retenu':''}]${m.dir?' (consigne : '+m.dir+')':''}\n${m.text}`;
+const trMsgs=(s,upto)=>s.msgs.slice(0,upto??s.msgs.length).filter(m=>!m.err&&!m.pending);
+const transcript=(s,upto)=>trMsgs(s,upto).map(trItem).join('\n\n');
 function memBlock(me){
   const own=(me==='claude'?M.cl:M.gp).trim(),sh=M.shared.trim();
   if(!own&&!sh)return '';
@@ -264,9 +280,10 @@ Format : ${s.mode}
 Ton domaine : ${me==='claude'?s.cl:s.gp}
 Domaine de ${NAMES[other]} : ${me==='claude'?s.gp:s.cl}
 
-Règles : réponds en français ; apporte ce que tu fais de mieux dans ton domaine ; ne répète pas ce qui a déjà été dit ; si tu n'es pas d'accord avec ${NAMES[other]}, dis-le et argumente ; sois concret, structuré et raisonnablement concis (300 mots environ sauf demande contraire) ; ne parle pas à la place des autres. Le chef tranche.`+docList(s)+memBlock(me);
+Règles : réponds en français ; apporte ce que tu fais de mieux dans ton domaine ; ne répète pas ce qui a déjà été dit ; si tu n'es pas d'accord avec ${NAMES[other]}, dis-le et argumente ; sois concret, structuré et raisonnablement concis (${(LEN[s.len]||LEN.normal)[0]} mots environ sauf demande contraire) ; ne parle pas à la place des autres. Le chef tranche.`+docList(s)+memBlock(me);
 }
-const userMsg=(s,dir)=>(s.msgs.length?'Transcription de la séance :\n\n'+transcript(s)+'\n\n':'')+'Consigne du chef pour ce tour : '+(dir||'Donne ta contribution.');
+const userMsg=(s,dir,upto)=>{const t=transcript(s,upto);return (t?'Transcription de la séance :\n\n'+t+'\n\n':'')+'Consigne du chef pour ce tour : '+(dir||'Donne ta contribution.')};
+const LEN={court:[150,'Courtes (~150 mots)'],normal:[300,'Normales (~300 mots)'],long:[600,'Développées (~600 mots)']};
 
 /* ---------- appels API (streaming) ---------- */
 async function readSSE(res,onData){
@@ -291,7 +308,7 @@ async function callClaude(system,user,onText,signal,u={}){
   }
 }
 async function claudeOnce(system,user,onText,signal,u,effort){
-  const body={model:CFG.mCl,max_tokens:16000,system,messages:[{role:'user',content:partsCl(user,u.att)}],stream:true};
+  const body={model:CFG.mCl,max_tokens:16000,system,messages:[{role:'user',content:partsCl(user,u.att,u.tr)}],stream:true};
   if(u.tools)body.tools=u.tools;
   if(claudeNew(CFG.mCl)){body.thinking={type:'adaptive',display:'summarized'};if(effort&&effort!=='auto')body.output_config={effort}}
   const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':CFG.kCl,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
@@ -326,13 +343,15 @@ async function callGpt(system,user,onText,signal,u={}){
 }
 
 /* ---------- un tour de parole ---------- */
-async function speak(who,dir){
+async function speak(who,dir,upto){
   const s=S_();if(!s)return false;
   const m={id:uid(),at:Date.now(),who,text:'',dir,star:false,pending:true};
-  const sys=brief(s,who),um=userMsg(s,dir);
+  const sys=brief(s,who),um=userMsg(s,dir,upto),trl=trMsgs(s,upto).map(trItem);
+  if(upto!=null)m.blind=true;
   s.msgs.push(m);renderThread();renderList();scrollEnd();
   const u={in:0,out:0,think:(n,retry)=>{if(m.text)return;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=`<p><i>${retry?'Connexion coupée, Claude reprend avec une réflexion plus courte…':`Claude réfléchit… (${fmtTok(n)} caractères de réflexion)`}</i></p>`}};
   try{u.att=await loadDocs(s)}catch{u.att=[]}
+  if(trl.length)u.tr={items:trl,tail:'Consigne du chef pour ce tour : '+(dir||'Donne ta contribution.')};
   try{
     const fn=who==='claude'?callClaude:callGpt;
     try{m.text=await fn(sys,um,t=>{m.text=t;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=md(t)},ctrl.signal,u)}
@@ -359,26 +378,29 @@ async function run(plan,budget=0){ // plan : [[who,dir,final?],...] ; budget en 
   const dir0=[q,q?inp:''].filter(Boolean).join(' ')||(inp?'Réponds à la dernière intervention du chef.':'');
   $('#dir').value='';draft();
   busy=true;ctrl=new AbortController();setBusy();
+  let wl=null;try{wl=await navigator.wakeLock?.request('screen')}catch{}
+  const blindFrom=s.msgs.length;
   let spent=0,maxStep=0,stopped='';
   const fin=plan.findIndex(x=>x[2]);
   for(let i=0;i<plan.length;i++){
     if(ctrl.signal.aborted)break;
-    const [who,dir,final]=plan[i];
+    const [who,dir,final,blind]=plan[i];
     if(budget&&!final&&i>0){ // garde de quoi payer ce tour et la synthèse finale
       const need=spent+maxStep*(fin>i?2:1);
       if(need>budget){stopped=`Budget de ${usd2(budget)} presque atteint`;if(fin>i){i=fin-1;continue}break}
     }
     $('#hint').textContent=`${NAMES[who]} a la parole (${i+1}/${plan.length})${budget?` · ${usd(spent)} / ${usd2(budget)}`:''}…`;
-    const ok=await speak(who,dir??dir0);
+    const ok=await speak(who,dir??dir0,blind?blindFrom:undefined);
     spent+=lastUsd;maxStep=Math.max(maxStep,lastUsd);
     if(!ok)break;
   }
+  try{await wl?.release()}catch{}
   busy=false;ctrl=null;setBusy();renderList();
   if(stopped)toast(stopped+' : débat arrêté'+(fin>=0?' après la synthèse':'')+'.');
   if(budget&&$('#hint'))$('#hint').textContent=`Ce débat a coûté environ ${usd(spent)}.`;
 }
 function setBusy(){
-  const b=busy;['toCl','toGp','toBoth','toDeb','toMe'].forEach(id=>{const e=$('#'+id);if(e)e.disabled=b});
+  const b=busy;['toCl','toGp','toBoth','toDeb','toMe','toPart'].forEach(id=>{const e=$('#'+id);if(e)e.disabled=b});
   const st=$('#stop');if(st)st.hidden=!b;if(!b&&$('#hint'))$('#hint').textContent=(!CFG.kCl||!CFG.kGp)?'Ajoute tes clés API pour démarrer.':'';
 }
 
@@ -397,7 +419,7 @@ function render(){
     $('#startBtn').onclick=()=>openNew();$('#startKeys').onclick=openKeys;return;
   }
   $('#main').innerHTML=`
-  <div class="head"><div><h2>${esc(s.title)}</h2><div class="meta">${esc(s.mode)}${s.goal?' · Objectif : '+esc(s.goal):''} · ${esc(CFG.mCl)} × ${esc(CFG.mGp)}<br><span id="sCost">${costLine(s)}</span></div></div>
+  <div class="head"><div><h2>${esc(s.title)}</h2><div class="meta">${esc(s.mode)} · ${(LEN[s.len]||LEN.normal)[1]}${s.goal?' · Objectif : '+esc(s.goal):''} · ${esc(CFG.mCl)} × ${esc(CFG.mGp)}<br><span id="sCost">${costLine(s)}</span></div></div>
    <div class="tools"><button id="tLearn">Mémoriser ce défi</button><button id="tEdit">Modifier</button><button id="tCopy">Copier le compte rendu</button><button id="tDel" class="ghost">Supprimer</button></div></div>
   <div class="score"><div class="fig"><svg id="svg" role="img" aria-label="Partition des prises de parole"></svg></div></div>
   <div class="roles"><div class="role"><b>Toi · chef</b>Tu fixes le cap, distribues la parole et tranches.</div><div class="role c"><b>Claude</b>${esc(s.cl)}</div><div class="role g"><b>ChatGPT</b>${esc(s.gp)}</div></div>
@@ -408,7 +430,7 @@ function render(){
     <div class="row"><textarea id="dir" class="grow" rows="2" placeholder="Ta consigne, ou ta propre contribution…"></textarea></div>
     <div class="row act"><button class="cl" id="toCl">Claude</button><button class="gp" id="toGp">ChatGPT</button><button class="pri" id="toBoth">Les deux</button>
       <button id="toDeb">Débat auto</button><select id="rounds" class="mini" aria-label="Nombre d'allers-retours">${[1,2,3,4,5,7,10].map(n=>`<option value="${n}"${n===ls.get('trio.rounds',2)?' selected':''}>${n} échange${n>1?'s':''}</option>`).join('')}</select><select id="budget" class="mini" aria-label="Budget maximum du débat">${BUDGETS.map(b=>`<option value="${b}"${b===ls.get('trio.budget',0)?' selected':''}>${b?'max '+usd2(b):'sans limite $'}</option>`).join('')}</select>
-      <button id="toMe">J'interviens</button><button id="stop" class="stop" hidden>Stop</button><span class="note" id="hint"></span></div>
+      <button id="toMe">J'interviens</button><button id="toPart" class="pri" title="Ouverture à l'aveugle, critiques croisées, conclusion">Partition complète</button><button id="stop" class="stop" hidden>Stop</button><span class="note" id="hint"></span></div>
   </div>`;
   renderThread();bindMain();setBusy();
 }
@@ -417,7 +439,7 @@ function renderThread(){
   $('#thread').innerHTML=s.msgs.length?s.msgs.map((m,i)=>`<div class="msg ${m.who}${m.star?' star':''}${m.err?' err':''}" id="m-${esc(m.id)}">
    <div class="who"><span class="n">${NAMES[m.who]}</span><span class="t">${new Date(m.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>${m.cost?`<span class="cost">${fmtTok(m.cost.in)} → ${fmtTok(m.cost.out)} tokens${m.cost.usd!=null?' · '+usd(m.cost.usd):''}</span>`:''}
    <span class="acts">${m.err&&m.retry?`<button data-a="retry" data-i="${i}">Réessayer</button>`:''}${m.err?'':`<button data-a="star" data-i="${i}">${m.star?'★ retenu':'☆ retenir'}</button><button data-a="copy" data-i="${i}">Copier</button>`}<button data-a="del" data-i="${i}">Retirer</button></span></div>
-   ${m.dir&&m.who!=='chef'?`<div class="dir">Consigne : ${esc(m.dir)}</div>`:''}
+   ${m.dir&&m.who!=='chef'?`<div class="dir">${m.blind?'À l\u2019aveugle · ':''}Consigne : ${esc(m.dir)}</div>`:''}
    <div class="body">${m.pending&&!m.text?`<p><i>${NAMES[m.who]} réfléchit…</i></p>`:m.err?'<p class="ko">'+esc(m.text)+'</p>':md(m.text)}</div></div>`).join('')
    :'<div class="empty">Le pupitre est prêt. Écris ta consigne en bas, puis donne la parole à Claude, à ChatGPT, aux deux, ou lance un débat automatique.</div>';
   drawScore();
@@ -463,13 +485,18 @@ function bindMain(){renderDocs();
     for(let i=0;i<n;i++){p.push(['chatgpt',REACT]);if(i<n-1)p.push(['claude',REACT])}
     p.push(['claude','Le débat se termine : fais une courte synthèse neutre des positions, des accords, des désaccords et des questions que le chef doit trancher.',true]);run(p,+$('#budget').value)};
   $('#stop').onclick=()=>ctrl?.abort();
+  $('#toPart').onclick=()=>{const OUV='Ouverture : propose ta meilleure approche du sujet, depuis ton domaine. Tu ne vois pas la proposition de l\u2019autre IA : sois original, concret et complet.';
+    run([['claude',OUV,false,true],['chatgpt',OUV,false,true],
+      ['chatgpt','Développement : critique la proposition d\u2019ouverture de Claude (forces, faiblesses, angles morts) et dis ce que tu reprendrais de la sienne dans la tienne.'],
+      ['claude','Développement : réponds aux critiques de ChatGPT, critique sa proposition d\u2019ouverture, puis propose une version fusionnée qui garde le meilleur des deux.'],
+      ['claude','Coda : conclus pour le chef en quatre parties : 1) recommandation, 2) plan d\u2019action concret (qui, quoi, quand), 3) désaccords restants entre Claude et ChatGPT, 4) questions que le chef doit trancher.',true]],+$('#budget').value)};
   $('#toTop').onclick=()=>{scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
   topBtn();
   $('#tDel').onclick=()=>{if($('#tDel').dataset.ok){(s.docs||[]).forEach(d=>idb.del(d.id).catch(()=>{}));S=S.filter(x=>x!==s);save();cur=S[0]?.id||null;render()}else{$('#tDel').dataset.ok=1;$('#tDel').textContent='Confirmer la suppression'}};
   $('#tEdit').onclick=()=>openNew(s);
   $('#tLearn').onclick=()=>learn(s);
   $('#tCopy').onclick=()=>copy(`# ${s.title}\nFormat : ${s.mode}\nObjectif : ${s.goal}\n\n`+transcript(s),'Compte rendu copié');
-  $('#thread').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,m=s.msgs[i];
+  $('#thread').onclick=e=>{const dv=e.target.closest('.dir');if(dv){dv.classList.toggle('open');return}const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,m=s.msgs[i];
     if(b.dataset.a==='star'){m.star=!m.star;save(s);renderThread()}
     if(b.dataset.a==='copy')copy(m.text,'Message copié');
     if(b.dataset.a==='retry'&&!busy){const r=m.retry;s.msgs.splice(i,1);save(s);run([[r.who,r.dir||REACT]]);return}
@@ -495,6 +522,14 @@ $('#kTest').onclick=async()=>{readKeys();const r=$('#kRes');r.innerHTML='Test en
     $('#lGp').innerHTML=(j.data||[]).map(x=>x.id).filter(id=>/^(gpt|o\d|chatgpt)/.test(id)).sort().reverse().map(id=>`<option value="${esc(id)}">`).join('')}catch{}};
 
 /* ---------- création / édition / export ---------- */
+const DUOS=[
+ ['Analyste × Créatif',DEF_CL,DEF_GP],
+ ['Prudent × Audacieux','Gardien des risques : juridique, financier, sécurité, ce qui peut mal tourner et comment s\u2019en protéger.','Entrepreneur audacieux : opportunités, croissance, coups d\u2019avance, ce qu\u2019on gagne à oser.'],
+ ['Financier × Commercial','Directeur financier : coûts, marges, trésorerie, rentabilité, chiffres à l\u2019appui.','Directeur commercial : clients, offre, prix de vente, arguments, conquête de marchés.'],
+ ['Client × Prestataire','Le client exigeant : attentes, objections, ce qui le ferait signer ou partir.','Le prestataire : comment répondre, convaincre, livrer mieux que la concurrence.'],
+ ['Avocat du diable × Défenseur','Avocat du diable : attaque chaque idée, cherche la faille, ne laisse rien passer.','Défenseur : construit, renforce les idées attaquées, propose des parades concrètes.']];
+$('#duos').innerHTML=DUOS.map((d,i)=>`<button type="button" data-d="${i}">${esc(d[0])}</button>`).join('');
+$('#duos').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;const d=DUOS[+b.dataset.d];$('#nCl').value=d[1];$('#nGp').value=d[2]};
 $('#tpl').innerHTML=TPL.map((t,i)=>`<button type="button" data-t="${i}">${esc(t.t)}</button>`).join('');
 $('#tpl').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=TPL[+b.dataset.t];$('#nTitle').value=t.t;$('#nGoal').value=t.g;$('#nMode').value=t.m};
 function openNew(s){
@@ -502,12 +537,12 @@ function openNew(s){
   $('#dNewT').textContent=editing?'Modifier le défi':'Nouveau défi';$('#nOk').textContent=editing?'Enregistrer':'Créer';
   $('#tpl').hidden=!!editing;
   $('#nTitle').value=editing?.title||'';$('#nGoal').value=editing?.goal||'';$('#nMode').value=editing?.mode||'Défi croisé';
-  $('#nCl').value=editing?.cl||DEF_CL;$('#nGp').value=editing?.gp||DEF_GP;
+  $('#nCl').value=editing?.cl||DEF_CL;$('#nGp').value=editing?.gp||DEF_GP;$('#nLen').value=editing?.len||'normal';
   $('#dNew').showModal();$('#nTitle').focus();
 }
 $('#newBtn').onclick=()=>openNew();
 $('#fNew').onsubmit=e=>{e.preventDefault();
-  const v={title:$('#nTitle').value.trim(),goal:$('#nGoal').value.trim(),mode:$('#nMode').value,cl:$('#nCl').value.trim()||DEF_CL,gp:$('#nGp').value.trim()||DEF_GP};
+  const v={title:$('#nTitle').value.trim(),goal:$('#nGoal').value.trim(),mode:$('#nMode').value,cl:$('#nCl').value.trim()||DEF_CL,gp:$('#nGp').value.trim()||DEF_GP,len:$('#nLen').value};
   if(!v.title)return;
   if(editing){Object.assign(editing,v);save(editing)}else{const s={id:uid(),created:Date.now(),msgs:[],...v};S.unshift(s);cur=s.id;ls.set('trio.cur',cur);save(s)}
   $('#dNew').close();render()};
@@ -552,11 +587,14 @@ async function addDoc(s,meta,content){
 }
 async function loadDocs(s){const out=[];for(const d of (s.docs||[]).filter(d=>d.on&&!d.busy)){const c=await idb.get(d.id);if(c)out.push({...d,...c})}return out}
 function docList(s){const a=(s.docs||[]).filter(d=>d.on&&!d.busy);return a.length?'\n\nDocuments joints par le chef (fournis dans le message, à exploiter et à citer par leur nom) :\n'+a.map(d=>`- ${d.name} (${KIND[d.kind]})`).join('\n'):''}
-function partsCl(user,att){if(!att||!att.length)return user;const p=[];
+function partsCl(user,att,tr){if(!(att&&att.length)&&!tr)return user;const p=[];att=att||[];
   for(const d of att){if(d.kind==='image'){p.push({type:'text',text:`Image jointe : ${d.name}`});p.push({type:'image',source:{type:'base64',media_type:d.mime,data:d.data}})}
     else if(d.kind==='pdf')p.push({type:'document',title:d.name,source:{type:'base64',media_type:'application/pdf',data:d.data}});
     else p.push({type:'text',text:`<document nom="${d.name}"${d.url?` source="${d.url}"`:''}>\n${d.text}\n</document>`})}
-  p[p.length-1].cache_control={type:'ephemeral'};p.push({type:'text',text:user});return p}
+  if(p.length)p[p.length-1].cache_control={type:'ephemeral'};
+  if(tr&&tr.items.length){p.push({type:'text',text:'Transcription de la séance :'});for(const x of tr.items)p.push({type:'text',text:x});p[p.length-1].cache_control={type:'ephemeral'};p.push({type:'text',text:tr.tail})}
+  else p.push({type:'text',text:user});
+  return p}
 function partsGp(user,att){if(!att||!att.length)return user;const p=[];
   for(const d of att){if(d.kind==='image'){p.push({type:'text',text:`Image jointe : ${d.name}`});p.push({type:'image_url',image_url:{url:`data:${d.mime};base64,${d.data}`}})}
     else if(d.kind==='pdf')p.push({type:'file',file:{filename:d.name,file_data:`data:application/pdf;base64,${d.data}`}});
