@@ -131,6 +131,8 @@ select.mini{width:auto;min-height:44px}
   <label for="mCl">Modèle Claude</label><input id="mCl" list="lCl"><datalist id="lCl"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"></datalist>
   <label for="kGp">Clé API OpenAI (ChatGPT)</label><input id="kGp" type="password" autocomplete="off" placeholder="sk-…">
   <label for="mGp">Modèle ChatGPT</label><input id="mGp" list="lGp"><datalist id="lGp"></datalist>
+  <label for="eGp">Réflexion ChatGPT (modèles gpt-5 et o)</label><select id="eGp"><option value="minimal">Minimale — le plus rapide</option><option value="low">Faible — conseillé sur iPhone</option><option value="medium">Moyenne</option><option value="high">Élevée — lent</option><option value="auto">Réglage d'OpenAI</option></select>
+  <p class="note" style="margin:4px 0 0">Garde l'écran allumé pendant un débat : si l'iPhone se verrouille, la réponse en cours est perdue.</p>
   <div class="row" style="margin-top:8px"><button type="button" id="kTest">Tester les deux connexions</button><span id="kRes" class="note"></span></div>
   <div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="ghost" data-close>Fermer</button><button class="pri">Enregistrer</button></div>
 </form></dialog>
@@ -160,7 +162,7 @@ const QUICK=[
 const REACT='Réagis à la dernière intervention de l’autre IA : dis ce que tu retiens, ce que tu contestes et ce que tu ajoutes depuis ton domaine. Fais avancer vers l’objectif.';
 let S=[],cur=null,busy=false,quick=0,editing=null,ctrl=null;
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-let CFG=ls.get('trio.cfg',{kCl:'',mCl:'claude-opus-5-5',kGp:'',mGp:'gpt-5'});
+let CFG=Object.assign({kCl:'',mCl:'claude-opus-5-5',kGp:'',mGp:'gpt-5',eGp:'low'},ls.get('trio.cfg',{}));
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)};
 const S_=()=>S.find(x=>x.id===cur);
 const save=s=>{if(s)s.upd=Date.now();ls.set('trio.sessions',S)};
@@ -210,12 +212,28 @@ async function callClaude(system,user,onText,signal){
   if(!res.ok)throw await apiErr(res,'Claude');
   let t='';await readSSE(res,d=>{if(d.type==='content_block_delta'&&d.delta?.type==='text_delta'){t+=d.delta.text;onText(t)}if(d.type==='error')throw new Error('Claude : '+(d.error?.message||'erreur'))});return t;
 }
+const reasoning=m=>/^(gpt-5|o\d)/.test(m);
+async function gptOnce(system,user,onText,signal,stream,effort){
+  const body={model:CFG.mGp,messages:[{role:'system',content:system},{role:'user',content:user}],stream};
+  if(reasoning(CFG.mGp)&&effort&&effort!=='auto')body.reasoning_effort=effort;
+  const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+CFG.kGp},body:JSON.stringify(body)});
+  if(!res.ok)throw await apiErr(res,'ChatGPT');
+  if(!stream){const j=await res.json();const t=j.choices?.[0]?.message?.content||'';onText(t);return t}
+  let t='';await readSSE(res,d=>{const c=d.choices?.[0]?.delta?.content;if(c){t+=c;onText(t)}});return t;
+}
 async function callGpt(system,user,onText,signal){
   if(!CFG.kGp)throw new Error('ChatGPT : ajoute ta clé API OpenAI dans « Clés et modèles ».');
-  const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+CFG.kGp},
-    body:JSON.stringify({model:CFG.mGp,messages:[{role:'system',content:system},{role:'user',content:user}],stream:true})});
-  if(!res.ok)throw await apiErr(res,'ChatGPT');
-  let t='';await readSSE(res,d=>{const c=d.choices?.[0]?.delta?.content;if(c){t+=c;onText(t)}});return t;
+  let got='';const on=t=>{got=t;onText(t)};
+  try{return await gptOnce(system,user,on,signal,true,CFG.eGp)}
+  catch(e){
+    if(e.name==='AbortError'||got)throw e;
+    const msg=String(e.message||'');
+    const net=e instanceof TypeError||/Load failed|Failed to fetch|NetworkError/i.test(msg);
+    const verif=/verif|stream/i.test(msg)&&/organization|organisation/i.test(msg);
+    if(!net&&!verif)throw e;
+    onText('');
+    return await gptOnce(system,user,on,signal,false,reasoning(CFG.mGp)?'minimal':CFG.eGp);
+  }
 }
 
 /* ---------- un tour de parole ---------- */
@@ -233,7 +251,8 @@ async function speak(who,dir){
     delete m.pending;
     if(e.name==='AbortError'){if(!m.text)s.msgs.splice(s.msgs.indexOf(m),1);else m.text+='\n\n(interrompu par le chef)'}
     else{if(!m.text){m.err=true;m.text=e.message||String(e)}else m.text+='\n\n('+(e.message||'erreur')+')';
-      if(/Failed to fetch|NetworkError|Load failed/i.test(m.text))m.text=NAMES[who]+' : connexion impossible (réseau, ou navigateur qui bloque l’appel).';}
+      if(/Failed to fetch|NetworkError|Load failed/i.test(m.text))m.text=NAMES[who]+' : la connexion a été coupée avant la réponse (réseau, écran verrouillé ou réflexion trop longue). Réessaie, ou baisse la « Réflexion ChatGPT » dans Clés et modèles.';
+      m.retry={who,dir};}
     save(s);renderThread();return false;
   }
 }
@@ -289,7 +308,7 @@ function renderThread(){
   const s=S_();if(!s||!$('#thread'))return;
   $('#thread').innerHTML=s.msgs.length?s.msgs.map((m,i)=>`<div class="msg ${m.who}${m.star?' star':''}${m.err?' err':''}" id="m-${esc(m.id)}">
    <div class="who"><span class="n">${NAMES[m.who]}</span><span class="t">${new Date(m.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>
-   <span class="acts">${m.err?'':`<button data-a="star" data-i="${i}">${m.star?'★ retenu':'☆ retenir'}</button><button data-a="copy" data-i="${i}">Copier</button>`}<button data-a="del" data-i="${i}">Retirer</button></span></div>
+   <span class="acts">${m.err&&m.retry?`<button data-a="retry" data-i="${i}">Réessayer</button>`:''}${m.err?'':`<button data-a="star" data-i="${i}">${m.star?'★ retenu':'☆ retenir'}</button><button data-a="copy" data-i="${i}">Copier</button>`}<button data-a="del" data-i="${i}">Retirer</button></span></div>
    ${m.dir&&m.who!=='chef'?`<div class="dir">Consigne : ${esc(m.dir)}</div>`:''}
    <div class="body">${m.pending&&!m.text?`<p><i>${NAMES[m.who]} réfléchit…</i></p>`:m.err?'<p class="ko">'+esc(m.text)+'</p>':md(m.text)}</div></div>`).join('')
    :'<div class="empty">Le pupitre est prêt. Écris ta consigne en bas, puis donne la parole à Claude, à ChatGPT, aux deux, ou lance un débat automatique.</div>';
@@ -341,13 +360,14 @@ function bindMain(){
   $('#thread').onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const i=+b.dataset.i,m=s.msgs[i];
     if(b.dataset.a==='star'){m.star=!m.star;save(s);renderThread()}
     if(b.dataset.a==='copy')copy(m.text,'Message copié');
+    if(b.dataset.a==='retry'&&!busy){const r=m.retry;s.msgs.splice(i,1);save(s);run([[r.who,r.dir||REACT]]);return}
     if(b.dataset.a==='del'){if(busy&&m.pending)return;if(b.dataset.ok){s.msgs.splice(i,1);save(s);renderThread();renderList()}else{b.dataset.ok=1;b.textContent='Confirmer'}}};
 }
 async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch{toast('Copie refusée : sélectionne le texte à la main')}}
 
 /* ---------- clés ---------- */
-function openKeys(){$('#kCl').value=CFG.kCl;$('#mCl').value=CFG.mCl;$('#kGp').value=CFG.kGp;$('#mGp').value=CFG.mGp;$('#kRes').textContent='';$('#dKeys').showModal()}
-function readKeys(){CFG={kCl:$('#kCl').value.trim(),mCl:$('#mCl').value.trim()||'claude-opus-5-5',kGp:$('#kGp').value.trim(),mGp:$('#mGp').value.trim()||'gpt-5'}}
+function openKeys(){$('#eGp').value=CFG.eGp||'low';$('#kCl').value=CFG.kCl;$('#mCl').value=CFG.mCl;$('#kGp').value=CFG.kGp;$('#mGp').value=CFG.mGp;$('#kRes').textContent='';$('#dKeys').showModal()}
+function readKeys(){CFG={kCl:$('#kCl').value.trim(),mCl:$('#mCl').value.trim()||'claude-opus-5-5',kGp:$('#kGp').value.trim(),mGp:$('#mGp').value.trim()||'gpt-5',eGp:$('#eGp').value}}
 $('#keysBtn').onclick=openKeys;
 $('#fKeys').onsubmit=e=>{e.preventDefault();readKeys();ls.set('trio.cfg',CFG);$('#dKeys').close();render();toast('Clés enregistrées')};
 $('#kTest').onclick=async()=>{readKeys();const r=$('#kRes');r.innerHTML='Test en cours…';const out=[];const c=new AbortController();
