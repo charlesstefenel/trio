@@ -155,6 +155,7 @@ select.mini{width:auto;min-height:44px}
   <label for="mGp">Modèle ChatGPT</label><input id="mGp" list="lGp"><datalist id="lGp"></datalist>
   <label for="pGp">Prix ChatGPT en $ par million de tokens (envoyés / écrits)</label><input id="pGp" inputmode="decimal" placeholder="ex. 1,25 / 10">
   <p class="note" style="margin:4px 0 0">Prix remplis automatiquement pour les modèles connus ; vérifie-les sur les pages de tarifs d'Anthropic et d'OpenAI. Le compteur est une estimation : la facture officielle reste celle de tes comptes.</p>
+  <label for="eCl">Réflexion Claude</label><select id="eCl"><option value="low">Faible — le plus rapide</option><option value="medium">Moyenne — conseillé</option><option value="high">Élevée — lent, plus approfondi</option><option value="auto">Réglage d'Anthropic</option></select>
   <label for="eGp">Réflexion ChatGPT (modèles gpt-5 et o)</label><select id="eGp"><option value="minimal">Minimale — le plus rapide</option><option value="low">Faible — conseillé sur iPhone</option><option value="medium">Moyenne</option><option value="high">Élevée — lent</option><option value="auto">Réglage d'OpenAI</option></select>
   <p class="note" style="margin:4px 0 0">Garde l'écran allumé pendant un débat : si l'iPhone se verrouille, la réponse en cours est perdue.</p>
   <div class="row" style="margin-top:8px"><button type="button" id="kTest">Tester les deux connexions</button><span id="kRes" class="note"></span></div>
@@ -187,7 +188,7 @@ const REACT='Réagis à la dernière intervention de l’autre IA : dis ce que t
 let S=[],cur=null,busy=false,quick=0,editing=null,ctrl=null;
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
 let M=Object.assign({shared:'',cl:'',gp:''},ls.get('trio.memory',{}));
-let CFG=Object.assign({kCl:'',mCl:'claude-opus-5-5',kGp:'',mGp:'gpt-5',eGp:'low'},ls.get('trio.cfg',{}));
+let CFG=Object.assign({kCl:'',mCl:'claude-opus-5-5',kGp:'',mGp:'gpt-5',eGp:'low',eCl:'medium'},ls.get('trio.cfg',{}));
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)};
 const S_=()=>S.find(x=>x.id===cur);
 const save=s=>{if(s)s.upd=Date.now();ls.set('trio.sessions',S);updCost()};
@@ -248,12 +249,26 @@ async function readSSE(res,onData){
 }
 async function apiErr(res,who){let m='';try{const j=await res.json();m=j.error?.message||''}catch{}
   return new Error(`${who} : ${res.status===401?'clé API refusée':res.status===429?'limite atteinte ou crédit épuisé':res.status===404?'modèle introuvable':'erreur '+res.status}${m?' — '+m:''}`)}
+const claudeNew=m=>/^claude-(opus|sonnet|haiku|fable|mythos)-5/.test(m);
 async function callClaude(system,user,onText,signal,u={}){
   if(!CFG.kCl)throw new Error('Claude : ajoute ta clé API Anthropic dans « Clés et modèles ».');
+  let got='';const on=t=>{got=t;onText(t)};
+  try{return await claudeOnce(system,user,on,signal,u,CFG.eCl)}
+  catch(e){
+    if(e.name==='AbortError'||got)throw e;
+    const net=e instanceof TypeError||/Load failed|Failed to fetch|NetworkError/i.test(String(e.message||''));
+    if(!net)throw e;
+    u.think?.(0,true);
+    return await claudeOnce(system,user,on,signal,u,'low');
+  }
+}
+async function claudeOnce(system,user,onText,signal,u,effort){
+  const body={model:CFG.mCl,max_tokens:16000,system,messages:[{role:'user',content:user}],stream:true};
+  if(claudeNew(CFG.mCl)){body.thinking={type:'adaptive',display:'summarized'};if(effort&&effort!=='auto')body.output_config={effort}}
   const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':CFG.kCl,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:CFG.mCl,max_tokens:4096,system,messages:[{role:'user',content:user}],stream:true})});
+    body:JSON.stringify(body)});
   if(!res.ok)throw await apiErr(res,'Claude');
-  let t='';await readSSE(res,d=>{if(d.type==='message_start'){const x=d.message?.usage||{};u.in=(x.input_tokens||0)+(x.cache_creation_input_tokens||0)+(x.cache_read_input_tokens||0);u.out=x.output_tokens||0}if(d.type==='message_delta'&&d.usage?.output_tokens!=null)u.out=d.usage.output_tokens;if(d.type==='content_block_delta'&&d.delta?.type==='text_delta'){t+=d.delta.text;onText(t)}if(d.type==='error')throw new Error('Claude : '+(d.error?.message||'erreur'))});return t;
+  let t='',th=0;await readSSE(res,d=>{if(d.type==='message_start'){const x=d.message?.usage||{};u.in=(x.input_tokens||0)+(x.cache_creation_input_tokens||0)+(x.cache_read_input_tokens||0);u.out=x.output_tokens||0}if(d.type==='message_delta'&&d.usage?.output_tokens!=null)u.out=d.usage.output_tokens;if(d.type==='content_block_delta'&&d.delta?.type==='thinking_delta'){th+=(d.delta.thinking||'').length;u.think?.(th)}if(d.type==='content_block_delta'&&d.delta?.type==='text_delta'){t+=d.delta.text;onText(t)}if(d.type==='error')throw new Error('Claude : '+(d.error?.message||'erreur'))});return t;
 }
 const reasoning=m=>/^(gpt-5|o\d)/.test(m);
 async function gptOnce(system,user,onText,signal,stream,effort,u={}){
@@ -287,7 +302,7 @@ async function speak(who,dir){
   const m={id:uid(),at:Date.now(),who,text:'',dir,star:false,pending:true};
   const sys=brief(s,who),um=userMsg(s,dir);
   s.msgs.push(m);renderThread();renderList();scrollEnd();
-  const u={in:0,out:0};
+  const u={in:0,out:0,think:(n,retry)=>{if(m.text)return;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=`<p><i>${retry?'Connexion coupée, Claude reprend avec une réflexion plus courte…':`Claude réfléchit… (${fmtTok(n)} caractères de réflexion)`}</i></p>`}};
   try{
     const fn=who==='claude'?callClaude:callGpt;
     try{m.text=await fn(sys,um,t=>{m.text=t;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=md(t)},ctrl.signal,u)}
@@ -297,8 +312,9 @@ async function speak(who,dir){
   }catch(e){
     delete m.pending;
     if(e.name==='AbortError'){if(!m.text)s.msgs.splice(s.msgs.indexOf(m),1);else m.text+='\n\n(interrompu par le chef)'}
-    else{if(!m.text){m.err=true;m.text=e.message||String(e)}else m.text+='\n\n('+(e.message||'erreur')+')';
-      if(/Failed to fetch|NetworkError|Load failed/i.test(m.text))m.text=NAMES[who]+' : la connexion a été coupée avant la réponse (réseau, écran verrouillé ou réflexion trop longue). Réessaie, ou baisse la « Réflexion ChatGPT » dans Clés et modèles.';
+    else{const net=/Failed to fetch|NetworkError|Load failed/i.test(String(e.message||e));
+      const msg=net?`${NAMES[who]} : la connexion a été coupée (réseau, écran verrouillé ou réflexion trop longue). Réessaie, ou baisse la « Réflexion ${NAMES[who]} » dans Clés et modèles.`:(e.message||String(e));
+      if(!m.text){m.err=true;m.text=msg}else m.text+='\n\n('+msg+')';
       m.retry={who,dir};}
     save(s);renderThread();return false;
   }
@@ -431,8 +447,8 @@ async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}c
 /* ---------- clés ---------- */
 const pStr=p=>p?p.map(x=>String(x).replace('.',',')).join(' / '):'';
 function fillPrice(id,model,cur){$(id).value=cur||pStr(PRICES_FOR(model))}
-function openKeys(){fillPrice('#pCl',CFG.mCl,CFG.pCl);fillPrice('#pGp',CFG.mGp,CFG.pGp);$('#eGp').value=CFG.eGp||'low';$('#kCl').value=CFG.kCl;$('#mCl').value=CFG.mCl;$('#kGp').value=CFG.kGp;$('#mGp').value=CFG.mGp;$('#kRes').textContent='';$('#dKeys').showModal()}
-function readKeys(){CFG={kCl:$('#kCl').value.trim(),mCl:$('#mCl').value.trim()||'claude-opus-5-5',kGp:$('#kGp').value.trim(),mGp:$('#mGp').value.trim()||'gpt-5',eGp:$('#eGp').value,pCl:$('#pCl').value.trim(),pGp:$('#pGp').value.trim()};
+function openKeys(){fillPrice('#pCl',CFG.mCl,CFG.pCl);fillPrice('#pGp',CFG.mGp,CFG.pGp);$('#eGp').value=CFG.eGp||'low';$('#eCl').value=CFG.eCl||'medium';$('#kCl').value=CFG.kCl;$('#mCl').value=CFG.mCl;$('#kGp').value=CFG.kGp;$('#mGp').value=CFG.mGp;$('#kRes').textContent='';$('#dKeys').showModal()}
+function readKeys(){CFG={kCl:$('#kCl').value.trim(),mCl:$('#mCl').value.trim()||'claude-opus-5-5',kGp:$('#kGp').value.trim(),mGp:$('#mGp').value.trim()||'gpt-5',eGp:$('#eGp').value,eCl:$('#eCl').value,pCl:$('#pCl').value.trim(),pGp:$('#pGp').value.trim()};
   for(const [k,mk] of [['pCl','mCl'],['pGp','mGp']])if(CFG[k]===pStr(PRICES_FOR(CFG[mk])))CFG[k]=''}
 $('#mCl').onchange=()=>{$('#pCl').value=pStr(PRICES_FOR($('#mCl').value.trim()))};
 $('#mGp').onchange=()=>{$('#pGp').value=pStr(PRICES_FOR($('#mGp').value.trim()))};
