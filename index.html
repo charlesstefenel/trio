@@ -91,6 +91,8 @@ dialog::backdrop{background:rgba(20,10,15,.55)}
 aside{position:sticky;top:0;height:100vh}@media(max-width:800px){aside{position:static;height:auto}}
 .toast{bottom:auto;top:16px}
 .who{flex-wrap:wrap}
+.totop{position:absolute;right:max(3vw,16px);top:-60px;min-height:44px;border-radius:22px;background:var(--curtain);color:#fff;border:0;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}.totop.on{opacity:1;pointer-events:auto}
+@media(prefers-reduced-motion:reduce){.totop{transition:none}}
 @media(max-width:600px){.desk{padding:8px 12px;gap:6px}.quick{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.quick button{flex:none;min-height:34px}
  .act{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.act button,.act select{min-height:42px;padding:0 8px;width:100%}.act .note{grid-column:1/-1}.desk textarea{min-height:48px}}.cost{color:var(--mute);font-size:13px;font-weight:400}
 .msg.err{border-inline-start-color:#c0392b}
@@ -372,7 +374,7 @@ function render(){
   <div class="score"><div class="fig"><svg id="svg" role="img" aria-label="Partition des prises de parole"></svg></div></div>
   <div class="roles"><div class="role"><b>Toi · chef</b>Tu fixes le cap, distribues la parole et tranches.</div><div class="role c"><b>Claude</b>${esc(s.cl)}</div><div class="role g"><b>ChatGPT</b>${esc(s.gp)}</div></div>
   <div class="thread" id="thread"></div>
-  <div class="desk">
+  <div class="desk"><button id="toTop" class="totop" aria-label="Revenir en haut, au menu">↑ Menu</button>
     <div class="row quick" id="quick">${QUICK.map((q,i)=>`<button data-q="${i}" class="${i===quick?'on':''}">${q[0]}</button>`).join('')}</div>
     <div class="row"><textarea id="dir" class="grow" rows="2" placeholder="Ta consigne, ou ta propre contribution…"></textarea></div>
     <div class="row act"><button class="cl" id="toCl">Claude</button><button class="gp" id="toGp">ChatGPT</button><button class="pri" id="toBoth">Les deux</button>
@@ -432,6 +434,8 @@ function bindMain(){
     for(let i=0;i<n;i++){p.push(['chatgpt',REACT]);if(i<n-1)p.push(['claude',REACT])}
     p.push(['claude','Le débat se termine : fais une courte synthèse neutre des positions, des accords, des désaccords et des questions que le chef doit trancher.',true]);run(p,+$('#budget').value)};
   $('#stop').onclick=()=>ctrl?.abort();
+  $('#toTop').onclick=()=>{scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+  topBtn();
   $('#tDel').onclick=()=>{if($('#tDel').dataset.ok){S=S.filter(x=>x!==s);save();cur=S[0]?.id||null;render()}else{$('#tDel').dataset.ok=1;$('#tDel').textContent='Confirmer la suppression'}};
   $('#tEdit').onclick=()=>openNew(s);
   $('#tLearn').onclick=()=>learn(s);
@@ -512,6 +516,8 @@ $('#fLearn').onsubmit=e=>{e.preventDefault();const t=$('#learnTxt').value.trim()
 S=ls.get('trio.sessions',[]);if(!Array.isArray(S))S=[];
 S.forEach(s=>s.msgs.forEach(m=>delete m.pending));
 cur=ls.get('trio.cur',null);if(!S.some(x=>x.id===cur))cur=S[0]?.id||null;
+function topBtn(){document.getElementById('toTop')?.classList.toggle('on',scrollY>300)}
+addEventListener('scroll',topBtn,{passive:true});
 render();updCost();updMemBtn();if(!CFG.kCl||!CFG.kGp)setTimeout(openKeys,300);
 }
 </script>
