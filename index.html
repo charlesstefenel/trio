@@ -733,9 +733,22 @@ $('#fSync').onsubmit=async e=>{e.preventDefault();SY={tok:$('#syTok').value.trim
   if(!/^[\w.-]+\/[\w.-]+$/.test(SY.repo))return $('#syRes').textContent='Dépôt attendu sous la forme propriétaire/nom.';
   ls.set('trio.sync',SY);$('#syRes').textContent='Synchronisation…';await syncNow();$('#syRes').textContent=$('#syncSt').textContent;if(!$('#syncBtn').textContent.includes('⚠'))setTimeout(()=>$('#dSync').close(),900)};
 $('#syOff').onclick=()=>{SY={tok:'',repo:SY.repo};ls.set('trio.sync',SY);syStat('');$('#syncSt').hidden=true;$('#syRes').textContent='Désactivée sur cet appareil. Les données déjà copiées restent dans le dépôt.'};
+/* Défi prêt à lancer, transmis par un lien …#defi=<JSON en base64url> */
+async function fromLink(){const m=location.hash.match(/^#defi=(@?[\w-]+)/);if(!m)return;history.replaceState(null,'',location.pathname+location.search);
+  let v;try{if(m[1][0]==='@'){const r=await fetch('defis/'+m[1].slice(1)+'.json',{cache:'no-store'});if(!r.ok)throw 0;v=await r.json()}
+    else{const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));v=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))))}}catch{return toast('Lien de défi illisible')}
+  if(!v||!v.title)return;const ex=S.find(x=>x.title===v.title&&x.fromLink);
+  if(ex){cur=ex.id;ls.set('trio.cur',cur);render();return toast('Ce défi existe déjà : il est ouvert')}
+  if(!confirm('Créer le défi « '+v.title+' » reçu par ce lien ?'))return;
+  const s={id:uid(),created:Date.now(),msgs:[],fromLink:1,title:String(v.title).slice(0,140),goal:String(v.goal||''),mode:v.mode||'Défi croisé',cl:v.cl||DEF_CL,gp:v.gp||DEF_GP,len:v.len||'normal'};
+  S.unshift(s);cur=s.id;ls.set('trio.cur',cur);save(s);
+  if(v.consigne)try{sessionStorage.setItem('trio.draft.'+s.id,String(v.consigne))}catch{}
+  render();for(const d of v.docs||[]){try{const r=textDoc(d.text);await addDoc(s,{name:String(d.name||'Texte').slice(0,120),kind:'text',tok:r.tok},{text:r.text})}catch{}}
+  render();toast('Défi créé : vérifie la consigne puis lance la partition')}
 function topBtn(){document.getElementById('toTop')?.classList.toggle('on',scrollY>300)}
 addEventListener('scroll',topBtn,{passive:true});
 render();updCost();updMemBtn();if(syOn()){syStat('');syncSoon(200)}if(!CFG.kCl||!CFG.kGp)setTimeout(openKeys,300);
+fromLink();addEventListener('hashchange',fromLink);
 }
 </script>
 </body>
