@@ -90,6 +90,9 @@ dialog::backdrop{background:rgba(20,10,15,.55)}
 @media(max-width:800px){.app{grid-template-columns:1fr}aside{padding:14px 16px}.list{flex-direction:row;overflow-x:auto}.list button{flex:none;max-width:220px}.roles,.steps{grid-template-columns:1fr}}
 aside{position:sticky;top:0;height:100vh}@media(max-width:800px){aside{position:static;height:auto}}
 .toast{bottom:auto;top:16px}
+.who{flex-wrap:wrap}
+@media(max-width:600px){.desk{padding:8px 12px;gap:6px}.quick{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px}.quick button{flex:none;min-height:34px}
+ .act{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.act button,.act select{min-height:42px;padding:0 8px;width:100%}.act .note{grid-column:1/-1}.desk textarea{min-height:48px}}.cost{color:var(--mute);font-size:13px;font-weight:400}
 .msg.err{border-inline-start-color:#c0392b}
 .keys{display:grid;gap:2px}
 .ok{color:var(--gp);font-weight:600}.ko{color:#c0392b;font-weight:600}
@@ -130,7 +133,10 @@ select.mini{width:auto;min-height:44px}
   <label for="kCl">Clé API Anthropic (Claude)</label><input id="kCl" type="password" autocomplete="off" placeholder="sk-ant-…">
   <label for="mCl">Modèle Claude</label><input id="mCl" list="lCl"><datalist id="lCl"><option value="claude-opus-5-5"><option value="claude-sonnet-5-5"><option value="claude-haiku-5-5"></datalist>
   <label for="kGp">Clé API OpenAI (ChatGPT)</label><input id="kGp" type="password" autocomplete="off" placeholder="sk-…">
+  <label for="pCl">Prix Claude en $ par million de tokens (envoyés / écrits)</label><input id="pCl" inputmode="decimal" placeholder="ex. 4 / 20">
   <label for="mGp">Modèle ChatGPT</label><input id="mGp" list="lGp"><datalist id="lGp"></datalist>
+  <label for="pGp">Prix ChatGPT en $ par million de tokens (envoyés / écrits)</label><input id="pGp" inputmode="decimal" placeholder="ex. 1,25 / 10">
+  <p class="note" style="margin:4px 0 0">Prix remplis automatiquement pour les modèles connus ; vérifie-les sur les pages de tarifs d'Anthropic et d'OpenAI. Le compteur est une estimation : la facture officielle reste celle de tes comptes.</p>
   <label for="eGp">Réflexion ChatGPT (modèles gpt-5 et o)</label><select id="eGp"><option value="minimal">Minimale — le plus rapide</option><option value="low">Faible — conseillé sur iPhone</option><option value="medium">Moyenne</option><option value="high">Élevée — lent</option><option value="auto">Réglage d'OpenAI</option></select>
   <p class="note" style="margin:4px 0 0">Garde l'écran allumé pendant un débat : si l'iPhone se verrouille, la réponse en cours est perdue.</p>
   <div class="row" style="margin-top:8px"><button type="button" id="kTest">Tester les deux connexions</button><span id="kRes" class="note"></span></div>
@@ -165,7 +171,20 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 let CFG=Object.assign({kCl:'',mCl:'claude-opus-5-5',kGp:'',mGp:'gpt-5',eGp:'low'},ls.get('trio.cfg',{}));
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)};
 const S_=()=>S.find(x=>x.id===cur);
-const save=s=>{if(s)s.upd=Date.now();ls.set('trio.sessions',S)};
+const save=s=>{if(s)s.upd=Date.now();ls.set('trio.sessions',S);updCost()};
+/* ---------- coûts ($ par million de tokens : envoyés, écrits) ---------- */
+const PRICES={'claude-opus-5-5':[4,20],'claude-opus-5':[5,25],'claude-sonnet-5-5':[2,10],'claude-sonnet-5':[2,10],'claude-haiku-5-5':[0.1,0.5],'claude-fable-5-2':[8,40],
+ 'gpt-5':[1.25,10],'gpt-5-mini':[0.25,2],'gpt-5-nano':[0.05,0.4]};
+const PRICES_FOR=m=>{m=(m||'').toLowerCase();const k=Object.keys(PRICES).sort((a,b)=>b.length-a.length).find(k=>m===k||m.startsWith(k+'-2'));return k?PRICES[k]:null};
+const parseP=t=>{const n=(t||'').replace(/,/g,'.').match(/\d+(?:\.\d+)?/g);return n&&n.length>=2?[+n[0],+n[1]]:null};
+const priceOf=who=>who==='claude'?(parseP(CFG.pCl)||PRICES_FOR(CFG.mCl)):(parseP(CFG.pGp)||PRICES_FOR(CFG.mGp));
+function costOf(who,u){const p=priceOf(who);return {in:u.in||0,out:u.out||0,model:who==='claude'?CFG.mCl:CFG.mGp,usd:p?((u.in||0)*p[0]+(u.out||0)*p[1])/1e6:null}}
+const fmtTok=n=>Number(n||0).toLocaleString('fr-FR');
+const usd=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:v<1?3:2,maximumFractionDigits:v<1?3:2})+'\u00a0$';
+const sumCost=list=>{let t=0,unk=false;for(const m of list)if(m.cost){if(m.cost.usd==null)unk=true;else t+=m.cost.usd}return {t,unk}};
+function costLine(s){const c=sumCost(s.msgs);return 'Coût estimé du défi : '+usd(c.t)+(c.unk?' (hors modèles sans prix)':'')}
+function updCost(){const s=S_();const e=document.getElementById('sCost');if(e&&s)e.textContent=costLine(s);
+  const all=sumCost(S.flatMap(x=>x.msgs));const st=document.getElementById('store');if(st)st.textContent='Défis enregistrés dans ce navigateur. Total estimé, tous défis : '+usd(all.t)+'.'}
 
 function md(t){
   const lines=esc(t).split('\n');let h='',ul=false;
@@ -205,26 +224,28 @@ async function readSSE(res,onData){
 }
 async function apiErr(res,who){let m='';try{const j=await res.json();m=j.error?.message||''}catch{}
   return new Error(`${who} : ${res.status===401?'clé API refusée':res.status===429?'limite atteinte ou crédit épuisé':res.status===404?'modèle introuvable':'erreur '+res.status}${m?' — '+m:''}`)}
-async function callClaude(system,user,onText,signal){
+async function callClaude(system,user,onText,signal,u={}){
   if(!CFG.kCl)throw new Error('Claude : ajoute ta clé API Anthropic dans « Clés et modèles ».');
   const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':CFG.kCl,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
     body:JSON.stringify({model:CFG.mCl,max_tokens:4096,system,messages:[{role:'user',content:user}],stream:true})});
   if(!res.ok)throw await apiErr(res,'Claude');
-  let t='';await readSSE(res,d=>{if(d.type==='content_block_delta'&&d.delta?.type==='text_delta'){t+=d.delta.text;onText(t)}if(d.type==='error')throw new Error('Claude : '+(d.error?.message||'erreur'))});return t;
+  let t='';await readSSE(res,d=>{if(d.type==='message_start'){const x=d.message?.usage||{};u.in=(x.input_tokens||0)+(x.cache_creation_input_tokens||0)+(x.cache_read_input_tokens||0);u.out=x.output_tokens||0}if(d.type==='message_delta'&&d.usage?.output_tokens!=null)u.out=d.usage.output_tokens;if(d.type==='content_block_delta'&&d.delta?.type==='text_delta'){t+=d.delta.text;onText(t)}if(d.type==='error')throw new Error('Claude : '+(d.error?.message||'erreur'))});return t;
 }
 const reasoning=m=>/^(gpt-5|o\d)/.test(m);
-async function gptOnce(system,user,onText,signal,stream,effort){
+async function gptOnce(system,user,onText,signal,stream,effort,u={}){
   const body={model:CFG.mGp,messages:[{role:'system',content:system},{role:'user',content:user}],stream};
+  if(stream)body.stream_options={include_usage:true};
   if(reasoning(CFG.mGp)&&effort&&effort!=='auto')body.reasoning_effort=effort;
   const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal,headers:{'content-type':'application/json','authorization':'Bearer '+CFG.kGp},body:JSON.stringify(body)});
   if(!res.ok)throw await apiErr(res,'ChatGPT');
-  if(!stream){const j=await res.json();const t=j.choices?.[0]?.message?.content||'';onText(t);return t}
-  let t='';await readSSE(res,d=>{const c=d.choices?.[0]?.delta?.content;if(c){t+=c;onText(t)}});return t;
+  const gu=x=>{if(x){u.in=x.prompt_tokens||0;u.out=x.completion_tokens||0}};
+  if(!stream){const j=await res.json();gu(j.usage);const t=j.choices?.[0]?.message?.content||'';onText(t);return t}
+  let t='';await readSSE(res,d=>{gu(d.usage);const c=d.choices?.[0]?.delta?.content;if(c){t+=c;onText(t)}});return t;
 }
-async function callGpt(system,user,onText,signal){
+async function callGpt(system,user,onText,signal,u={}){
   if(!CFG.kGp)throw new Error('ChatGPT : ajoute ta clé API OpenAI dans « Clés et modèles ».');
   let got='';const on=t=>{got=t;onText(t)};
-  try{return await gptOnce(system,user,on,signal,true,CFG.eGp)}
+  try{return await gptOnce(system,user,on,signal,true,CFG.eGp,u)}
   catch(e){
     if(e.name==='AbortError'||got)throw e;
     const msg=String(e.message||'');
@@ -232,7 +253,7 @@ async function callGpt(system,user,onText,signal){
     const verif=/verif|stream/i.test(msg)&&/organization|organisation/i.test(msg);
     if(!net&&!verif)throw e;
     onText('');
-    return await gptOnce(system,user,on,signal,false,reasoning(CFG.mGp)?'minimal':CFG.eGp);
+    return await gptOnce(system,user,on,signal,false,reasoning(CFG.mGp)?'minimal':CFG.eGp,u);
   }
 }
 
@@ -242,9 +263,11 @@ async function speak(who,dir){
   const m={id:uid(),at:Date.now(),who,text:'',dir,star:false,pending:true};
   const sys=brief(s,who),um=userMsg(s,dir);
   s.msgs.push(m);renderThread();renderList();scrollEnd();
+  const u={in:0,out:0};
   try{
     const fn=who==='claude'?callClaude:callGpt;
-    m.text=await fn(sys,um,t=>{m.text=t;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=md(t)},ctrl.signal);
+    try{m.text=await fn(sys,um,t=>{m.text=t;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=md(t)},ctrl.signal,u)}
+    finally{if(u.in||u.out)m.cost=costOf(who,u)}
     if(!m.text.trim())throw new Error(NAMES[who]+' : réponse vide');
     delete m.pending;save(s);renderThread();return true;
   }catch(e){
@@ -290,7 +313,7 @@ function render(){
     $('#startBtn').onclick=()=>openNew();$('#startKeys').onclick=openKeys;return;
   }
   $('#main').innerHTML=`
-  <div class="head"><div><h2>${esc(s.title)}</h2><div class="meta">${esc(s.mode)}${s.goal?' · Objectif : '+esc(s.goal):''} · ${esc(CFG.mCl)} × ${esc(CFG.mGp)}</div></div>
+  <div class="head"><div><h2>${esc(s.title)}</h2><div class="meta">${esc(s.mode)}${s.goal?' · Objectif : '+esc(s.goal):''} · ${esc(CFG.mCl)} × ${esc(CFG.mGp)}<br><span id="sCost">${costLine(s)}</span></div></div>
    <div class="tools"><button id="tEdit">Modifier</button><button id="tCopy">Copier le compte rendu</button><button id="tDel" class="ghost">Supprimer</button></div></div>
   <div class="score"><div class="fig"><svg id="svg" role="img" aria-label="Partition des prises de parole"></svg></div></div>
   <div class="roles"><div class="role"><b>Toi · chef</b>Tu fixes le cap, distribues la parole et tranches.</div><div class="role c"><b>Claude</b>${esc(s.cl)}</div><div class="role g"><b>ChatGPT</b>${esc(s.gp)}</div></div>
@@ -298,8 +321,8 @@ function render(){
   <div class="desk">
     <div class="row quick" id="quick">${QUICK.map((q,i)=>`<button data-q="${i}" class="${i===quick?'on':''}">${q[0]}</button>`).join('')}</div>
     <div class="row"><textarea id="dir" class="grow" rows="2" placeholder="Ta consigne, ou ta propre contribution…"></textarea></div>
-    <div class="row"><button class="cl" id="toCl">Claude</button><button class="gp" id="toGp">ChatGPT</button><button class="pri" id="toBoth">Les deux</button>
-      <button id="toDeb">Débat automatique</button><select id="rounds" class="mini" aria-label="Nombre d'allers-retours">${[1,2,3,4,5].map(n=>`<option value="${n}"${n===ls.get('trio.rounds',2)?' selected':''}>${n} aller${n>1?'s':''}-retour${n>1?'s':''}</option>`).join('')}</select>
+    <div class="row act"><button class="cl" id="toCl">Claude</button><button class="gp" id="toGp">ChatGPT</button><button class="pri" id="toBoth">Les deux</button>
+      <button id="toDeb">Débat auto</button><select id="rounds" class="mini" aria-label="Nombre d'allers-retours">${[1,2,3,4,5].map(n=>`<option value="${n}"${n===ls.get('trio.rounds',2)?' selected':''}>${n} échange${n>1?'s':''}</option>`).join('')}</select>
       <button id="toMe">J'interviens</button><button id="stop" class="stop" hidden>Stop</button><span class="note" id="hint"></span></div>
   </div>`;
   renderThread();bindMain();setBusy();
@@ -307,7 +330,7 @@ function render(){
 function renderThread(){
   const s=S_();if(!s||!$('#thread'))return;
   $('#thread').innerHTML=s.msgs.length?s.msgs.map((m,i)=>`<div class="msg ${m.who}${m.star?' star':''}${m.err?' err':''}" id="m-${esc(m.id)}">
-   <div class="who"><span class="n">${NAMES[m.who]}</span><span class="t">${new Date(m.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>
+   <div class="who"><span class="n">${NAMES[m.who]}</span><span class="t">${new Date(m.at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</span>${m.cost?`<span class="cost">${fmtTok(m.cost.in)} → ${fmtTok(m.cost.out)} tokens${m.cost.usd!=null?' · '+usd(m.cost.usd):''}</span>`:''}
    <span class="acts">${m.err&&m.retry?`<button data-a="retry" data-i="${i}">Réessayer</button>`:''}${m.err?'':`<button data-a="star" data-i="${i}">${m.star?'★ retenu':'☆ retenir'}</button><button data-a="copy" data-i="${i}">Copier</button>`}<button data-a="del" data-i="${i}">Retirer</button></span></div>
    ${m.dir&&m.who!=='chef'?`<div class="dir">Consigne : ${esc(m.dir)}</div>`:''}
    <div class="body">${m.pending&&!m.text?`<p><i>${NAMES[m.who]} réfléchit…</i></p>`:m.err?'<p class="ko">'+esc(m.text)+'</p>':md(m.text)}</div></div>`).join('')
@@ -366,8 +389,13 @@ function bindMain(){
 async function copy(t,ok){try{await navigator.clipboard.writeText(t);toast(ok)}catch{toast('Copie refusée : sélectionne le texte à la main')}}
 
 /* ---------- clés ---------- */
-function openKeys(){$('#eGp').value=CFG.eGp||'low';$('#kCl').value=CFG.kCl;$('#mCl').value=CFG.mCl;$('#kGp').value=CFG.kGp;$('#mGp').value=CFG.mGp;$('#kRes').textContent='';$('#dKeys').showModal()}
-function readKeys(){CFG={kCl:$('#kCl').value.trim(),mCl:$('#mCl').value.trim()||'claude-opus-5-5',kGp:$('#kGp').value.trim(),mGp:$('#mGp').value.trim()||'gpt-5',eGp:$('#eGp').value}}
+const pStr=p=>p?p.map(x=>String(x).replace('.',',')).join(' / '):'';
+function fillPrice(id,model,cur){$(id).value=cur||pStr(PRICES_FOR(model))}
+function openKeys(){fillPrice('#pCl',CFG.mCl,CFG.pCl);fillPrice('#pGp',CFG.mGp,CFG.pGp);$('#eGp').value=CFG.eGp||'low';$('#kCl').value=CFG.kCl;$('#mCl').value=CFG.mCl;$('#kGp').value=CFG.kGp;$('#mGp').value=CFG.mGp;$('#kRes').textContent='';$('#dKeys').showModal()}
+function readKeys(){CFG={kCl:$('#kCl').value.trim(),mCl:$('#mCl').value.trim()||'claude-opus-5-5',kGp:$('#kGp').value.trim(),mGp:$('#mGp').value.trim()||'gpt-5',eGp:$('#eGp').value,pCl:$('#pCl').value.trim(),pGp:$('#pGp').value.trim()};
+  for(const [k,mk] of [['pCl','mCl'],['pGp','mGp']])if(CFG[k]===pStr(PRICES_FOR(CFG[mk])))CFG[k]=''}
+$('#mCl').onchange=()=>{$('#pCl').value=pStr(PRICES_FOR($('#mCl').value.trim()))};
+$('#mGp').onchange=()=>{$('#pGp').value=pStr(PRICES_FOR($('#mGp').value.trim()))};
 $('#keysBtn').onclick=openKeys;
 $('#fKeys').onsubmit=e=>{e.preventDefault();readKeys();ls.set('trio.cfg',CFG);$('#dKeys').close();render();toast('Clés enregistrées')};
 $('#kTest').onclick=async()=>{readKeys();const r=$('#kRes');r.innerHTML='Test en cours…';const out=[];const c=new AbortController();
@@ -404,7 +432,7 @@ $('#impFile').onchange=async e=>{try{const arr=JSON.parse(await e.target.files[0
 S=ls.get('trio.sessions',[]);if(!Array.isArray(S))S=[];
 S.forEach(s=>s.msgs.forEach(m=>delete m.pending));
 cur=ls.get('trio.cur',null);if(!S.some(x=>x.id===cur))cur=S[0]?.id||null;
-render();if(!CFG.kCl||!CFG.kGp)setTimeout(openKeys,300);
+render();updCost();if(!CFG.kCl||!CFG.kGp)setTimeout(openKeys,300);
 }
 </script>
 </body>
