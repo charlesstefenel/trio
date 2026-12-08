@@ -267,7 +267,7 @@ async function speak(who,dir){
   try{
     const fn=who==='claude'?callClaude:callGpt;
     try{m.text=await fn(sys,um,t=>{m.text=t;const el=document.querySelector('#m-'+m.id+' .body');if(el)el.innerHTML=md(t)},ctrl.signal,u)}
-    finally{if(u.in||u.out)m.cost=costOf(who,u)}
+    finally{if(u.in||u.out)m.cost=costOf(who,u);lastUsd=m.cost?.usd||0}
     if(!m.text.trim())throw new Error(NAMES[who]+' : réponse vide');
     delete m.pending;save(s);renderThread();return true;
   }catch(e){
@@ -279,19 +279,33 @@ async function speak(who,dir){
     save(s);renderThread();return false;
   }
 }
-async function run(plan){ // plan : [[who,dir],...]
+let lastUsd=0;
+const BUDGETS=[0,0.05,0.1,0.25,0.5,1,2,5];
+const usd2=v=>v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'\u00a0$';
+async function run(plan,budget=0){ // plan : [[who,dir,final?],...] ; budget en $ (0 = sans limite)
   if(busy)return;const s=S_();if(!s)return;
   const inp=$('#dir').value.trim(),q=QUICK[quick][1];
   if(inp&&!q){s.msgs.push({id:uid(),at:Date.now(),who:'chef',text:inp,star:false,dir:''});save(s)}
   const dir0=[q,q?inp:''].filter(Boolean).join(' ')||(inp?'Réponds à la dernière intervention du chef.':'');
   $('#dir').value='';draft();
   busy=true;ctrl=new AbortController();setBusy();
-  for(const [i,[who,dir]] of plan.entries()){
+  let spent=0,maxStep=0,stopped='';
+  const fin=plan.findIndex(x=>x[2]);
+  for(let i=0;i<plan.length;i++){
     if(ctrl.signal.aborted)break;
-    $('#hint').textContent=`${NAMES[who]} a la parole (${i+1}/${plan.length})…`;
-    const ok=await speak(who,dir??dir0);if(!ok)break;
+    const [who,dir,final]=plan[i];
+    if(budget&&!final&&i>0){ // garde de quoi payer ce tour et la synthèse finale
+      const need=spent+maxStep*(fin>i?2:1);
+      if(need>budget){stopped=`Budget de ${usd2(budget)} presque atteint`;if(fin>i){i=fin-1;continue}break}
+    }
+    $('#hint').textContent=`${NAMES[who]} a la parole (${i+1}/${plan.length})${budget?` · ${usd(spent)} / ${usd2(budget)}`:''}…`;
+    const ok=await speak(who,dir??dir0);
+    spent+=lastUsd;maxStep=Math.max(maxStep,lastUsd);
+    if(!ok)break;
   }
   busy=false;ctrl=null;setBusy();renderList();
+  if(stopped)toast(stopped+' : débat arrêté'+(fin>=0?' après la synthèse':'')+'.');
+  if(budget&&$('#hint'))$('#hint').textContent=`Ce débat a coûté environ ${usd(spent)}.`;
 }
 function setBusy(){
   const b=busy;['toCl','toGp','toBoth','toDeb','toMe'].forEach(id=>{const e=$('#'+id);if(e)e.disabled=b});
@@ -322,7 +336,7 @@ function render(){
     <div class="row quick" id="quick">${QUICK.map((q,i)=>`<button data-q="${i}" class="${i===quick?'on':''}">${q[0]}</button>`).join('')}</div>
     <div class="row"><textarea id="dir" class="grow" rows="2" placeholder="Ta consigne, ou ta propre contribution…"></textarea></div>
     <div class="row act"><button class="cl" id="toCl">Claude</button><button class="gp" id="toGp">ChatGPT</button><button class="pri" id="toBoth">Les deux</button>
-      <button id="toDeb">Débat auto</button><select id="rounds" class="mini" aria-label="Nombre d'allers-retours">${[1,2,3,4,5].map(n=>`<option value="${n}"${n===ls.get('trio.rounds',2)?' selected':''}>${n} échange${n>1?'s':''}</option>`).join('')}</select>
+      <button id="toDeb">Débat auto</button><select id="rounds" class="mini" aria-label="Nombre d'allers-retours">${[1,2,3,4,5,7,10].map(n=>`<option value="${n}"${n===ls.get('trio.rounds',2)?' selected':''}>${n} échange${n>1?'s':''}</option>`).join('')}</select><select id="budget" class="mini" aria-label="Budget maximum du débat">${BUDGETS.map(b=>`<option value="${b}"${b===ls.get('trio.budget',0)?' selected':''}>${b?'max '+usd2(b):'sans limite $'}</option>`).join('')}</select>
       <button id="toMe">J'interviens</button><button id="stop" class="stop" hidden>Stop</button><span class="note" id="hint"></span></div>
   </div>`;
   renderThread();bindMain();setBusy();
@@ -373,9 +387,10 @@ function bindMain(){
   $('#toGp').onclick=()=>run([['chatgpt']]);
   $('#toBoth').onclick=()=>run([['claude'],['chatgpt',REACT]]);
   $('#rounds').onchange=e=>ls.set('trio.rounds',+e.target.value);
+  $('#budget').onchange=e=>ls.set('trio.budget',+e.target.value);
   $('#toDeb').onclick=()=>{const n=+$('#rounds').value,p=[['claude']];
     for(let i=0;i<n;i++){p.push(['chatgpt',REACT]);if(i<n-1)p.push(['claude',REACT])}
-    p.push(['claude','Le débat se termine : fais une courte synthèse neutre des positions, des accords, des désaccords et des questions que le chef doit trancher.']);run(p)};
+    p.push(['claude','Le débat se termine : fais une courte synthèse neutre des positions, des accords, des désaccords et des questions que le chef doit trancher.',true]);run(p,+$('#budget').value)};
   $('#stop').onclick=()=>ctrl?.abort();
   $('#tDel').onclick=()=>{if($('#tDel').dataset.ok){S=S.filter(x=>x!==s);save();cur=S[0]?.id||null;render()}else{$('#tDel').dataset.ok=1;$('#tDel').textContent='Confirmer la suppression'}};
   $('#tEdit').onclick=()=>openNew(s);
