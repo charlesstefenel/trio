@@ -93,7 +93,7 @@ export function extraireLignes(texte: string): { quantite: number; libelle: stri
   const res: { quantite: number; libelle: string }[] = [];
   const coupe = /\s+(?:arriv|parti|livr|rentr|retour|revenu|cass|perdu|vol[ée]|pour\b|sur\b|au\b|[àa](?=\s)|depuis\b|vers\b|chez\b|lou[ée]|jusqu|de\s+moins|de\s+plus|pas\b|c[' ]?[ée]tait).*$/i;
   for (const seg of t.split(/[;,\n]|\s+et\s+|\s+plus\s+/i)) {
-    const m = seg.trim().match(/^(?:.*?\s)?(\d+(?:\.\d+)?)\s+(.+)$/);
+    const m = seg.trim().match(/^(?:.*?\s)??(\d+(?:\.\d+)?)\s+(.+)$/);
     if (!m) continue;
     const q = Number(m[1]);
     const lib = m[2].replace(coupe, "").trim();

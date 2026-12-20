@@ -764,10 +764,10 @@ routesSite.get("/export/historique.xlsx", async (c) => {
   return reponseXlsx([feuilleMouvements(rows)], `serge-historique-${new Date().toISOString().slice(0, 10)}.xlsx`);
 });
 
-routesSite.get("/export/chantier/:id{[0-9]+}.xlsx", async (c) => {
+routesSite.get("/export/chantier/:fichier", async (c) => {
   const u = exigerUser(c);
   if (u instanceof Response) return u;
-  const id = Number(c.req.param("id"));
+  const id = Number(c.req.param("fichier").replace(/\.xlsx$/, ""));
   const ch = await c.env.DB.prepare("SELECT * FROM chantiers WHERE id=?").bind(id).first<Chantier>();
   if (!ch) return c.text("Chantier introuvable", 404);
   const rows = await requeteMouvements(c.env.DB, { chantier: id, limite: 5000 });

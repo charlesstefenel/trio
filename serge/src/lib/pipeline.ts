@@ -47,6 +47,11 @@ export async function publier(env: Env, texte: string, langue?: string | null): 
   return t;
 }
 
+/** « Le budget… » → « le budget… » après « Pablo, ». */
+function minuscule(t: string): string {
+  return /^[A-ZÀ-Ý][a-zà-ÿ]/.test(t) && !/^Je\b/.test(t) ? t[0].toLowerCase() + t.slice(1) : t.replace(/^Je\b/, "je");
+}
+
 export function prenom(u: { nom: string }): string {
   return u.nom.split(" ")[0];
 }
@@ -164,7 +169,7 @@ export async function traiterLot(env: Env, lotId: number, origine: string): Prom
     await env.DB.prepare("UPDATE lots SET statut='traite', traite_le=datetime('now'), resultat=?, mouvement_id=?, decompte_id=? WHERE id=?")
       .bind(r.reponse ?? null, r.mouvement_id ?? null, r.decompte_id ?? null, lotId)
       .run();
-    return { ...r, statut: "traite" };
+    return r;
   } catch (e: any) {
     console.error("lot", lotId, e);
     const message = e instanceof Error ? e.message : String(e);
@@ -235,7 +240,7 @@ async function executerLot(env: Env, lot: any, origine: string): Promise<Resulta
   if (!(await iaDisponible(env))) {
     // Plafond atteint (ou IA non configurée) : seules les déclarations écrites sont prises.
     if (texte && extraireLignes(texte).length) return declarationEcrite(ctx, retirerSerge(texte));
-    const rep = await publier(env, `${prenom(user)}, ${ctx.reglages.texte_plafond}`, ctx.langue);
+    const rep = await publier(env, `${prenom(user)}, ${minuscule(ctx.reglages.texte_plafond)}`, ctx.langue);
     return { statut: "plafond", reponse: rep };
   }
   if (estDecompte) return traiterDecompte(ctx, images);
@@ -405,7 +410,7 @@ async function traiterPhotos(ctx: Contexte, images: any[]): Promise<ResultatLot>
     await db.prepare("UPDATE utilisateurs SET langue=? WHERE id=?").bind(res.langue, ctx.user.id).run();
   }
   if (!res.lisible || !res.lignes.some((l) => l.quantite > 0)) {
-    const rep = await publier(ctx.env, `${prenom(ctx.user)}, ${ctx.reglages.texte_illisible}`, ctx.langue);
+    const rep = await publier(ctx.env, `${prenom(ctx.user)}, ${minuscule(ctx.reglages.texte_illisible)}`, ctx.langue);
     return { statut: "illisible", reponse: rep };
   }
   const { lignes, nouveaux } = await lignesCatalogue(ctx, res, images[0]?.id ?? null);
@@ -524,7 +529,7 @@ async function traiterDecompte(ctx: Contexte, images: any[]): Promise<ResultatLo
   const cc = await contexteComptage(ctx, images, "decompte", chantier);
   const { resultat: res, modele, brut } = await compter(ctx, cc, images);
   if (!res.lisible) {
-    const rep = await publier(ctx.env, `${prenom(ctx.user)}, ${ctx.reglages.texte_illisible}`, ctx.langue);
+    const rep = await publier(ctx.env, `${prenom(ctx.user)}, ${minuscule(ctx.reglages.texte_illisible)}`, ctx.langue);
     return { statut: "illisible", reponse: rep };
   }
   const { lignes, nouveaux } = await lignesCatalogue(ctx, res, images[0]?.id ?? null);
@@ -619,7 +624,7 @@ async function traiterTexte(ctx: Contexte): Promise<ResultatLot> {
 
   if (!(await iaDisponible(ctx.env))) {
     if (extraireLignes(demande).length) return declarationEcrite(ctx, demande);
-    return { statut: "plafond", reponse: await publier(ctx.env, `${prenom(user)}, ${ctx.reglages.texte_plafond}`, ctx.langue) };
+    return { statut: "plafond", reponse: await publier(ctx.env, `${prenom(user)}, ${minuscule(ctx.reglages.texte_plafond)}`, ctx.langue) };
   }
   const it = await interpreter(ctx, demande);
   if (it.langue && it.langue !== ctx.langue && demande.length > 12) {

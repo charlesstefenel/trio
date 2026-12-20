@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { ensureSchema, resetSchemaCache } from "../src/lib/schema";
 import type { Env } from "../src/env";
+import { normaliserPortable } from "../src/lib/util";
 
 export const E = env as unknown as Env;
 
@@ -13,7 +14,7 @@ export async function baseNeuve() {
 
 export async function utilisateur(nom: string, role: string, portable?: string, email?: string): Promise<number> {
   const r = await E.DB.prepare("INSERT INTO utilisateurs (nom, email, portable, role) VALUES (?,?,?,?) RETURNING id")
-    .bind(nom, email ?? `${nom.toLowerCase().replace(/\s/g, "")}@exemple.fr`, portable ?? null, role)
+    .bind(nom, email ?? `${nom.toLowerCase().replace(/\s/g, "")}@exemple.fr`, normaliserPortable(portable), role)
     .first<{ id: number }>();
   return r!.id;
 }
