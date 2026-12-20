@@ -7,6 +7,9 @@ import { routesAuth } from "./routes/auth";
 import { routesBot } from "./routes/bot";
 import { routesSaisie } from "./routes/saisie";
 import { routesSite } from "./routes/site";
+import { routesPublic } from "./routes/public";
+import { Hono } from "hono";
+import type { AppEnv } from "./app";
 
 const app = creerApp();
 app.route("/", routesAuth);
@@ -20,8 +23,13 @@ app.onError((err, c) => {
   return c.text("Erreur : " + (err instanceof Error ? err.message : String(err)), 500);
 });
 
+// Logo et icônes servis avant tout le reste (sans base ni session).
+const racine = new Hono<AppEnv>();
+racine.route("/", routesPublic);
+racine.route("/", app);
+
 export default {
-  fetch: app.fetch,
+  fetch: racine.fetch,
   async scheduled(_ev: ScheduledController, env: Env, ctx: ExecutionContext) {
     await ensureSchema(env.DB);
     ctx.waitUntil(executerTachesPlanifiees(env));

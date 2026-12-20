@@ -101,6 +101,16 @@ describe("site", () => {
     }
   });
 
+  it("logo, icônes et manifeste sont servis sans connexion", async () => {
+    for (const [f, type] of [["/favicon.ico", "image/x-icon"], ["/logo.png", "image/png"], ["/apple-touch-icon.png", "image/png"], ["/manifest.webmanifest", "application/manifest+json"]]) {
+      const r = await req(f);
+      expect(r.status, f).toBe(200);
+      expect(r.headers.get("content-type")).toBe(type);
+      expect((await r.arrayBuffer()).byteLength).toBeGreaterThan(100);
+    }
+    expect(await (await req("/connexion")).text()).toContain('src="/logo.png"');
+  });
+
   it("l'API du robot exige la clé du robot", async () => {
     const r = await req("/api/bot/outbox");
     expect(r.status).toBe(401);

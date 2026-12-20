@@ -4,7 +4,7 @@ import { esc } from "../lib/util";
 // Gabarit commun : site sobre, pensé d'abord pour le téléphone, aux couleurs d'ETB.
 
 const CSS = `
-:root{--vert:#188175;--vert-f:#0f5f56;--vert-c:#e6f3f1;--encre:#1f2a2e;--gris:#6b7478;--ligne:#dde3e5;--fond:#f6f8f8;--rouge:#b3261e;--orange:#b86e00}
+:root{--vert:#068072;--vert-f:#04594f;--vert-c:#e3f2f0;--encre:#1f2a2e;--gris:#6b7478;--ligne:#dde3e5;--fond:#f6f8f8;--rouge:#b3261e;--orange:#b86e00}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:16px;line-height:1.45;color:var(--encre);background:var(--fond)}
@@ -14,7 +14,11 @@ a{color:var(--vert-f)}
 header.barre{background:var(--vert);color:#fff;position:sticky;top:0;z-index:10}
 header.barre .in{display:flex;align-items:center;gap:.6rem;padding:.55rem .9rem;max-width:1100px;margin:auto}
 header.barre a{color:#fff;text-decoration:none}
-header.barre .logo{font-family:Archivo,sans-serif;font-weight:800;font-size:1.25rem;letter-spacing:.02em}
+header.barre .logo{display:block;background:#fff;border-radius:8px;padding:3px 9px;line-height:0}
+header.barre .logo img{height:34px;width:auto;display:block}
+header.barre .sous-titre{color:#d4ece8;font-size:.9rem}
+@media (max-width:480px){header.barre .sous-titre{display:none}}
+.logo-connexion{display:block;width:min(340px,85%);height:auto;margin:.5rem auto 1.2rem}
 header.barre .esp{flex:1}
 header.barre .pts{background:#fff;color:var(--vert-f);border-radius:999px;padding:.1rem .6rem;font-weight:700;font-size:.9rem}
 nav.menu{background:#fff;border-bottom:1px solid var(--ligne);overflow-x:auto;white-space:nowrap}
@@ -89,13 +93,16 @@ export function page(o: OptionsPage, corps: string): string {
     o.user && (o.user.role === "admin" || o.user.role === "conducteur") ? `<a class="btn fab" href="/photo">📷 Photo</a>` : "";
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#188175">
+<meta name="theme-color" content="#068072">
+<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Serge">
 <title>${esc(o.titre)} · Serge</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>${CSS}</style></head><body>
 ${o.demo ? `<div class="demo">Démonstration : données fictives</div>` : ""}
-<header class="barre"><div class="in"><a class="logo" href="/">Serge</a><span class="muet" style="color:#d7ece9">matériel ETB · Hestia</span><span class="esp"></span>
+<header class="barre"><div class="in"><a class="logo" href="/" title="Accueil"><img src="/logo-bandeau.png" alt="Serge by Groupe STB" width="88" height="34"></a><span class="sous-titre">matériel ETB · Hestia</span><span class="esp"></span>
 ${o.user ? `${o.points ? `<a class="pts" href="/points" title="Points à traiter">${o.points}</a>` : ""}<a href="/compte" title="Mon compte">${esc(o.user.nom.split(" ")[0])}</a>` : ""}
 </div></header>${menu}<main>${corps}</main>${photo}</body></html>`;
 }

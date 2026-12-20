@@ -67,6 +67,13 @@ Ce journal liste ce qui a été fait et **les choix faits en autonomie** quand l
 - Jeton Cloudflare fourni par Charles (formulaire sécurisé, jamais dans le dépôt). Base D1 « serge » et stockage R2 « serge-photos » créés, sous-domaine `etb-hestia.workers.dev` réservé, site publié : <https://serge-materiel.etb-hestia.workers.dev>.
 - L'identifiant de la base D1 est maintenant dans `wrangler.jsonc` (ce n'est pas un secret : il ne donne accès à rien sans jeton).
 
+### Logo (fourni par Charles)
+
+- Original gardé tel quel : `docs/logo/serge-logo-original.webp`. Carré 640 × 640 du portrait pour la photo de profil WhatsApp : `docs/logo/serge-profil-whatsapp-640.png`.
+- En-tête : le logo en couleur sur une pastille blanche dans le bandeau vert (plutôt qu'en blanc : en négatif, le visage du portrait devenait illisible). Connexion : le logo complet centré. Onglet : le visage seul (plus lisible en 16 et 32 px) ; écran d'accueil du téléphone : le portrait entier sur fond blanc.
+- Vert du site aligné sur celui du logo : `#068072` (contraste du texte blanc conforme).
+- Les images sont embarquées dans le site au déploiement (`public/` → `src/generated/public.ts`) plutôt que publiées comme « fichiers statiques » Cloudflare : une étape d'envoi en moins, et le déploiement marche de partout.
+
 ### Reste à faire côté Charles
 
 Voir le compte rendu et le README (chapitres 3 et 4) : comptes Cloudflare et Brevo, clé Anthropic, secrets, serveur du robot, téléphone et eSIM de Serge, listes (utilisateurs, chantiers), ajout de Serge au groupe.

@@ -9,6 +9,7 @@ export const routesAuth = new Hono<AppEnv>();
 
 function formulaireEmail(message = "", email = "") {
   return `<div class="carte" style="max-width:420px;margin:2rem auto">
+<img class="logo-connexion" src="/logo.png" alt="Serge by Groupe STB" width="900" height="347">
 <h1>Connexion</h1><p class="muet">Saisissez votre adresse mail professionnelle : vous recevrez un code à 6 chiffres.</p>
 ${message}
 <form class="f" method="post" action="/connexion"><label for="email">Adresse mail</label>
@@ -36,7 +37,7 @@ routesAuth.post("/connexion", async (c) => {
   return c.html(
     page(
       { titre: "Code", demo: estDemo(c.env) },
-      `<div class="carte" style="max-width:420px;margin:2rem auto"><h1>Code de connexion</h1>
+      `<div class="carte" style="max-width:420px;margin:2rem auto"><img class="logo-connexion" src="/logo.png" alt="Serge by Groupe STB" width="900" height="347"><h1>Code de connexion</h1>
 <div class="ok">${esc(r.message)}</div>${aide}
 <form class="f" method="post" action="/connexion/code"><input type="hidden" name="email" value="${esc(email)}">
 <label for="code">Code reçu</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>

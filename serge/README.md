@@ -215,7 +215,7 @@ Quand Serge a un vrai doute (chantier inconnu), il pose une question qui se rép
   - `src/lib/cron.ts`, `recap.ts` : tâches planifiées (toutes les 15 minutes, heure de Paris).
   - `src/routes/` : pages du site et API du robot (`/api/bot/*`, protégée par la clé du robot).
 - **Robot** : `robot/serge-robot.mjs` (Node.js, bibliothèque libre Baileys). Toute la partie WhatsApp est dans ce seul fichier : on pourra la remplacer par l'API officielle de Meta sans toucher au site. Le site embarque le robot (`npm run deploy` exécute `scripts/paquet-robot.mjs`), et le serveur du robot le télécharge chaque nuit.
-- **Tests** : `npm test` (41 tests : règles de stock, site, Serge sur WhatsApp avec une IA simulée, tâches planifiées). `npm run typecheck` pour TypeScript.
+- **Tests** : `npm test` (42 tests : règles de stock, site, Serge sur WhatsApp avec une IA simulée, tâches planifiées). `npm run typecheck` pour TypeScript.
 - **Démonstration** : `npx wrangler dev --var ENVIRONNEMENT:demo` (après `npx wrangler login`), puis connexion avec `demo@exemple.fr` ; le code s'affiche à l'écran. Les données fictives sont dans `src/lib/demo.ts`.
 - **Déploiement manuel** : `npx wrangler login` puis `node scripts/preparer-cloudflare.mjs && npm run deploy`.
 - Le journal des choix faits pendant la construction est dans [`JOURNAL.md`](JOURNAL.md).

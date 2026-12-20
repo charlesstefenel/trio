@@ -8,3 +8,14 @@ writeFileSync(
   `// Fichier généré par scripts/paquet-robot.mjs : ne pas modifier à la main.\nexport const FICHIERS_ROBOT: Record<string, string> = ${JSON.stringify(contenu, null, 0)};\n`,
 );
 console.log("Robot empaqueté :", fichiers.join(", "));
+
+// Logo, icônes et manifeste (dossier public/) : embarqués dans le site, servis par src/routes/public.ts.
+import { readdirSync } from "node:fs";
+const publics = Object.fromEntries(
+  readdirSync(new URL("../public/", import.meta.url)).map((f) => [f, readFileSync(new URL(`../public/${f}`, import.meta.url)).toString("base64")]),
+);
+writeFileSync(
+  new URL("../src/generated/public.ts", import.meta.url),
+  `// Fichier généré par scripts/paquet-robot.mjs : ne pas modifier à la main.\nexport const FICHIERS_PUBLICS: Record<string, string> = ${JSON.stringify(publics)};\n`,
+);
+console.log("Fichiers publics :", Object.keys(publics).join(", "));

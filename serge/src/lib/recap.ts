@@ -65,7 +65,7 @@ export async function mailDuLundi(env: Env, origine: string): Promise<{ sujet: s
   const etatSerge = `<p>Serge sur WhatsApp : <b>${esc(etatsBot[r.bot_etat ?? ""] ?? "jamais connecté")}</b>${r.bot_vu_le ? ` (dernier signe de vie le ${dateFr(r.bot_vu_le, true)})` : ""}${r.bot_etat === "connecte" ? "" : ` — <a href="${origine}/admin/whatsapp">rebrancher</a>`}.</p>`;
   const sec = (t: string, items: string[]) => (items.length ? `<h3>${t}</h3><ul>${items.map((x) => `<li>${x}</li>`).join("")}</ul>` : "");
   const html = `<div style="font-family:Arial,sans-serif;color:#1f2a2e">
-<h2 style="color:#188175">Serge : le point du lundi</h2>
+<h2 style="color:#068072">Serge : le point du lundi</h2>
 <p><b>Dépense du mois : ${euros(d.total)}</b> (IA ${euros(d.ia)}, serveur ${euros(d.serveur)}, ligne ${euros(d.ligne)}) sur un plafond de ${euros(d.plafond)}.</p>
 ${etatSerge}
 <p>${pts.total} point(s) à traiter : <a href="${origine}/points">ouvrir la liste</a>.</p>
