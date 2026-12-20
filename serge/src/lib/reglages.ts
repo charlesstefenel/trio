@@ -4,7 +4,7 @@ export const REGLAGES_DEFAUT: Record<string, { valeur: string; libelle: string; 
   recap_jour: { valeur: "1", libelle: "Jour du récapitulatif dans le groupe (1 = lundi … 7 = dimanche)", groupe: "Récapitulatif" },
   recap_heure: { valeur: "14", libelle: "Heure du récapitulatif dans le groupe", groupe: "Récapitulatif" },
   mail_heure: { valeur: "7", libelle: "Heure du mail du lundi à l'administrateur", groupe: "Récapitulatif" },
-  mail_expediteur: { valeur: "", libelle: "Adresse expéditrice des mails (validée dans Brevo)", groupe: "Récapitulatif" },
+  mail_expediteur: { valeur: "serge.materiel@icloud.com", libelle: "Adresse expéditrice des mails (validée dans Brevo)", groupe: "Récapitulatif" },
   mail_admin: { valeur: "", libelle: "Adresse qui reçoit le mail du lundi et les alertes (vide = administrateurs)", groupe: "Récapitulatif" },
   groupe_whatsapp: { valeur: "Matériel ETB", libelle: "Nom exact du groupe WhatsApp de Serge", groupe: "Serge" },
   plafond_eur: { valeur: "15", libelle: "Plafond mensuel total (€) : l'IA s'arrête au-delà", groupe: "Budget" },

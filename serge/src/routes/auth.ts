@@ -29,7 +29,10 @@ routesAuth.post("/connexion", async (c) => {
   const b = await c.req.parseBody();
   const email = String(b.email ?? "");
   const r = await demanderCode(c.env, email);
-  const aide = r.codeTest && estModeTest(c.env) ? `<div class="alerte">Mode ${esc(c.env.ENVIRONNEMENT)} : le code est <b>${r.codeTest}</b>.</div>` : "";
+  const echec = r.echecEnvoi && !r.codeTest
+    ? `<div class="erreur">Le mail n'a pas pu partir (problème de configuration des mails). Prévenez l'administrateur : le détail est dans le journal de Serge.</div>`
+    : "";
+  const aide = echec + (r.codeTest && estModeTest(c.env) ? `<div class="alerte">Mode ${esc(c.env.ENVIRONNEMENT)} : le code est <b>${r.codeTest}</b>.</div>` : "");
   return c.html(
     page(
       { titre: "Code", demo: estDemo(c.env) },

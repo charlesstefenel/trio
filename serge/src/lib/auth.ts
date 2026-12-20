@@ -24,7 +24,7 @@ export async function amorcerAdmins(env: Env): Promise<void> {
   }
 }
 
-export async function demanderCode(env: Env, emailBrut: string): Promise<{ ok: boolean; message: string; codeTest?: string }> {
+export async function demanderCode(env: Env, emailBrut: string): Promise<{ ok: boolean; message: string; codeTest?: string; echecEnvoi?: boolean }> {
   const email = emailBrut.trim().toLowerCase();
   await amorcerAdmins(env);
   const u = await env.DB.prepare("SELECT * FROM utilisateurs WHERE lower(email)=? AND actif=1").bind(email).first<Utilisateur>();
@@ -43,6 +43,7 @@ export async function demanderCode(env: Env, emailBrut: string): Promise<{ ok: b
     html: `<p>Bonjour ${u.nom},</p><p>Votre code de connexion à Serge : <b style="font-size:22px;letter-spacing:3px">${code}</b></p><p>Il est valable 10 minutes. Si vous n'avez rien demandé, ignorez ce message.</p>`,
   });
   if (!r.ok && estModeTest(env)) return { ok: true, message: neutre, codeTest: code };
+  if (!r.ok) return { ok: true, message: neutre, echecEnvoi: true };
   return { ok: true, message: neutre };
 }
 
