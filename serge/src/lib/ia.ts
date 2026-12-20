@@ -118,6 +118,11 @@ export async function appelerIA<T>(env: Env, a: AppelIA & { detail: string; seco
   return r.donnees as T;
 }
 
+/** Clé Anthropic posée (ou fournisseur de test). */
+export function iaConfiguree(env: Env): boolean {
+  return !!fournisseurTest || !!env.ANTHROPIC_API_KEY;
+}
+
 export async function iaDisponible(env: Env): Promise<boolean> {
   if (!fournisseurTest && !env.ANTHROPIC_API_KEY) return false;
   return !(await depenseDuMois(env.DB)).iaCoupee;

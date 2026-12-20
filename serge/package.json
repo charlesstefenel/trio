@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "description": "Serge : suivi du matériel ETB / Hestia",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "node scripts/paquet-robot.mjs && wrangler dev",
+    "deploy": "node scripts/paquet-robot.mjs && wrangler deploy",
     "test": "vitest run",
     "typecheck": "tsc -p ."
   },

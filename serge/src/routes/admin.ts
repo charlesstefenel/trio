@@ -398,7 +398,7 @@ ${
 </div>
 <div class="carte"><h2>Installer le serveur du robot</h2>
 <p>À la création du petit serveur (Ubuntu 24.04), collez ce texte dans le champ « Cloud config » ou « User data ». Le serveur s'installe seul, se met à jour et redémarre seul.</p>
-<textarea readonly style="min-height:220px;font-family:monospace;font-size:12px" onclick="this.select()">${esc(scriptInstallation(url, jeton))}</textarea>
+<textarea readonly style="min-height:220px;font-family:monospace;font-size:12px" onclick="this.select()">${esc(scriptInstallation(url, c.env.ENVIRONNEMENT === "demo" ? "(clé masquée en démonstration)" : jeton))}</textarea>
 <p class="muet">Ce texte contient la clé du robot : ne le partagez pas.</p></div>
 <div class="carte"><h2>Message d'accueil du groupe</h2><p>${esc(r.texte_accueil)}</p>
 <form method="post" action="/admin/whatsapp/accueil"><button class="sec" type="submit">Faire publier ce message par Serge</button></form></div>`,

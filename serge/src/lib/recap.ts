@@ -60,11 +60,14 @@ export async function texteRecapitulatif(env: Env): Promise<string> {
 
 export async function mailDuLundi(env: Env, origine: string): Promise<{ sujet: string; html: string }> {
   const db = env.DB;
-  const [d, pts] = await Promise.all([depenseDuMois(db), pointsATraiter(db)]);
+  const [d, pts, r] = await Promise.all([depenseDuMois(db), pointsATraiter(db), lireReglages(db)]);
+  const etatsBot: Record<string, string> = { connecte: "connecté au groupe", qr: "en attente du scan du QR code", deconnecte: "déconnecté" };
+  const etatSerge = `<p>Serge sur WhatsApp : <b>${esc(etatsBot[r.bot_etat ?? ""] ?? "jamais connecté")}</b>${r.bot_vu_le ? ` (dernier signe de vie le ${dateFr(r.bot_vu_le, true)})` : ""}${r.bot_etat === "connecte" ? "" : ` — <a href="${origine}/admin/whatsapp">rebrancher</a>`}.</p>`;
   const sec = (t: string, items: string[]) => (items.length ? `<h3>${t}</h3><ul>${items.map((x) => `<li>${x}</li>`).join("")}</ul>` : "");
   const html = `<div style="font-family:Arial,sans-serif;color:#1f2a2e">
 <h2 style="color:#188175">Serge : le point du lundi</h2>
 <p><b>Dépense du mois : ${euros(d.total)}</b> (IA ${euros(d.ia)}, serveur ${euros(d.serveur)}, ligne ${euros(d.ligne)}) sur un plafond de ${euros(d.plafond)}.</p>
+${etatSerge}
 <p>${pts.total} point(s) à traiter : <a href="${origine}/points">ouvrir la liste</a>.</p>
 ${sec("Écarts", [...pts.ecarts.map((m) => `${esc(m.destination ?? "")} : ${esc(m.ecart)}`), ...pts.decomptes.map((x) => `Décompte ${esc(x.chantier)} à trancher`)])}
 ${sec("Matériel à réparer", pts.aReparer.map((e) => `${esc(nomArticle(e))} (${esc(e.lieu ?? "")}) : ${e.etat === "hors_service" ? "hors service" : "à réparer"}`))}

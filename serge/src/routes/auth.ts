@@ -16,7 +16,14 @@ ${message}
 <p><button type="submit">Recevoir un code</button></p></form></div>`;
 }
 
-routesAuth.get("/connexion", (c) => c.html(page({ titre: "Connexion", demo: estDemo(c.env) }, formulaireEmail())));
+routesAuth.get("/connexion", (c) =>
+  c.html(
+    page(
+      { titre: "Connexion", demo: estDemo(c.env) },
+      formulaireEmail(estDemo(c.env) ? `<div class="alerte">Démonstration : utilisez <b>demo@exemple.fr</b>, le code s'affiche à l'écran.</div>` : "", estDemo(c.env) ? "demo@exemple.fr" : ""),
+    ),
+  ),
+);
 
 routesAuth.post("/connexion", async (c) => {
   const b = await c.req.parseBody();

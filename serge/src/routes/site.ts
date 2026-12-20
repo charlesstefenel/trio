@@ -94,7 +94,7 @@ routesSite.get("/", async (c) => {
       .join(", ");
     const cout = await coutLocationInterne(db, ch.id);
     cartes.push(`<div class="carte"><h3><a href="/chantiers/${ch.id}">${esc(ch.nom)}</a> <span class="muet">${esc(ch.code)}</span></h3>
-<p>${resume || '<span class="muet">rien d\'enregistré</span>'}${lignes.length > 6 ? ` <span class="muet">et ${lignes.length - 6} autres</span>` : ""}</p>
+<p>${resume || '<span class="muet">rien d\'enregistré</span>'}${lignes.length > 6 ? ` <span class="muet">et ${lignes.length - 6} autre${lignes.length - 6 > 1 ? "s" : ""}</span>` : ""}</p>
 <p class="muet">${ch.point_zero_fait ? "" : '<span class="pastille orange">sans point zéro</span> '}${cout > 0 ? `Coût de location interne : <b>${euros(cout)}</b>` : ""}</p></div>`);
   }
   return rendu(

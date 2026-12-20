@@ -4,8 +4,10 @@ import type { Env, Utilisateur } from "./env";
 import { COOKIE, utilisateurDeSession } from "./lib/auth";
 import { ensureSchema } from "./lib/schema";
 import { ecrireReglage } from "./lib/reglages";
+import { remplirDemo } from "./lib/demo";
 
 let urlConnue = false;
+let demoPrete = false;
 
 export type AppEnv = { Bindings: Env; Variables: { user: Utilisateur | null } };
 export type Ctx = Context<AppEnv>;
@@ -14,6 +16,10 @@ export function creerApp() {
   const app = new Hono<AppEnv>();
   app.use("*", async (c, next) => {
     await ensureSchema(c.env.DB);
+    if (!demoPrete && c.env.ENVIRONNEMENT === "demo") {
+      await remplirDemo(c.env);
+      demoPrete = true;
+    }
     if (!urlConnue) {
       // Adresse du site, utile aux tâches planifiées (liens dans les mails, liens d'images pour l'IA).
       const o = new URL(c.req.url).origin;

@@ -5,6 +5,7 @@ import {
   appelerIA,
   contenuComptage,
   contenuInterpretation,
+  iaConfiguree,
   iaDisponible,
   PlafondAtteint,
   SchemaComptage,
@@ -240,7 +241,10 @@ async function executerLot(env: Env, lot: any, origine: string): Promise<Resulta
   if (!(await iaDisponible(env))) {
     // Plafond atteint (ou IA non configurée) : seules les déclarations écrites sont prises.
     if (texte && extraireLignes(texte).length) return declarationEcrite(ctx, retirerSerge(texte));
-    const rep = await publier(env, `${prenom(user)}, ${minuscule(ctx.reglages.texte_plafond)}`, ctx.langue);
+    const motif = iaConfiguree(env)
+      ? minuscule(ctx.reglages.texte_plafond)
+      : "je ne sais pas encore lire les photos (lecture des photos pas encore branchée sur le site). Écris-moi le mouvement, par exemple « Serge, 10 étais 3 m arrivés sur Reverso ».";
+    const rep = await publier(env, `${prenom(user)}, ${motif}`, ctx.langue);
     return { statut: "plafond", reponse: rep };
   }
   if (estDecompte) return traiterDecompte(ctx, images);
@@ -692,7 +696,9 @@ async function articlesDe(ctx: Contexte, lignes: { article_id: number | null; li
     let id = l.article_id && ids.has(l.article_id) ? l.article_id : trouverArticle(l.libelle, arts)?.id ?? null;
     if (!id) {
       const m = l.libelle.match(/^(.*?)\s+(\d+(?:[.,]\d+)?\s?(?:m|cm|mm)?)$/i);
-      id = await creerArticlePropose(db, { nom: m ? m[1] : l.libelle, variante: m ? m[2] : null }, ctx.user.id);
+      // « étais » → « Étai » : on met le nom au singulier (mot simple).
+      const nom = (m ? m[1] : l.libelle).replace(/^([a-zà-ÿ-]{4,})s$/i, "$1").replace(/^([a-zà-ÿ-]{4,}eau)x$/i, "$1");
+      id = await creerArticlePropose(db, { nom, variante: m ? m[2] : null }, ctx.user.id);
       nouveaux.push(l.libelle);
     }
     res.push({ article_id: id, quantite: l.quantite, libelle: l.libelle });
