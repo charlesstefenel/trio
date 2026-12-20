@@ -62,6 +62,11 @@ Ce journal liste ce qui a été fait et **les choix faits en autonomie** quand l
 - **Démonstration** : `ENVIRONNEMENT=demo` remplit la base de données fictives (noms, numéros et chantiers inventés) ; les captures du README en viennent.
 - Aucune donnée réelle ni aucune clé dans le dépôt.
 
+### Mise en ligne
+
+- Jeton Cloudflare fourni par Charles (formulaire sécurisé, jamais dans le dépôt). Base D1 « serge » et stockage R2 « serge-photos » créés, sous-domaine `etb-hestia.workers.dev` réservé, site publié : <https://serge-materiel.etb-hestia.workers.dev>.
+- L'identifiant de la base D1 est maintenant dans `wrangler.jsonc` (ce n'est pas un secret : il ne donne accès à rien sans jeton).
+
 ### Reste à faire côté Charles
 
 Voir le compte rendu et le README (chapitres 3 et 4) : comptes Cloudflare et Brevo, clé Anthropic, secrets, serveur du robot, téléphone et eSIM de Serge, listes (utilisateurs, chantiers), ajout de Serge au groupe.

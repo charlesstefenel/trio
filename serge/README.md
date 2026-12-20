@@ -3,7 +3,7 @@
 Serge suit le matériel entre le dépôt d'Aucamville et les chantiers. C'est à la fois :
 
 - **un robot dans le groupe WhatsApp « Matériel ETB »** : un chef de chantier envoie une photo du matériel déchargé, Serge compte, met les stocks à jour et publie le décompte dans le groupe ;
-- **un site privé** (adresse en `workers.dev`) où l'on voit les stocks du dépôt et de chaque chantier, l'historique, les locations, les demandes, les points à traiter, et où l'on corrige.
+- **un site privé** : <https://serge-materiel.etb-hestia.workers.dev> où l'on voit les stocks du dépôt et de chaque chantier, l'historique, les locations, les demandes, les points à traiter, et où l'on corrige.
 
 | Accueil (ordinateur) | Téléphone | Points à traiter |
 | --- | --- | --- |

@@ -8,7 +8,7 @@
   "workers_dev": true,
   "observability": { "enabled": true },
   "d1_databases": [
-    { "binding": "DB", "database_name": "serge", "database_id": "local-serge" }
+    { "binding": "DB", "database_name": "serge", "database_id": "c0e0f7ea-166f-47f9-a9a4-06cf161d0fde" }
   ],
   "r2_buckets": [
     { "binding": "R2", "bucket_name": "serge-photos" }
