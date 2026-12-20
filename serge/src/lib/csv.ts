@@ -58,3 +58,11 @@ export const MODELE_CSV_CHANTIERS = versCsv(
     ["24-022", "Maison Lalande", "3 chemin Fictif, 31140 Aucamville", "Hestia", "conducteur@exemple.fr", "ouvert"],
   ],
 );
+
+export const MODELE_CSV_UTILISATEURS = versCsv(
+  ["nom", "role", "email", "portable", "societe", "langue", "chantier"],
+  [
+    ["Thomas Exemple", "conducteur", "thomas@exemple.fr", "06 12 34 56 78", "ETB", "fr", ""],
+    ["Pablo Exemple", "chef", "", "06 98 76 54 32", "ETB", "es", "24-015"],
+  ],
+);

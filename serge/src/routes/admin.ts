@@ -1,13 +1,13 @@
 import { Hono } from "hono";
 import { type AppEnv, exigerAdmin } from "../app";
 import { jetonRobot } from "../lib/auth";
-import { lireCsv, MODELE_CSV_CHANTIERS } from "../lib/csv";
+import { lireCsv, MODELE_CSV_CHANTIERS, MODELE_CSV_UTILISATEURS } from "../lib/csv";
 import { depenseDuMois } from "../lib/depense";
 import { affecter, chantiersOuverts, pointsATraiter, tousChantiers, utilisateurs } from "../lib/donnees";
 import { scriptInstallation } from "../lib/installation";
 import { ecrireReglage, journaliser, lireReglages, REGLAGES_DEFAUT } from "../lib/reglages";
 import { stock } from "../lib/stock";
-import { dateFr, esc, euros, nombre, normaliserPortable } from "../lib/util";
+import { dateFr, esc, euros, nombre, normaliser, normaliserPortable } from "../lib/util";
 import { options, page, ROLES, tableau } from "../pages/layout";
 
 export const routesAdmin = new Hono<AppEnv>();
@@ -93,7 +93,11 @@ ${tableau(["Nom", "Rôle", "Mail", "Portable WhatsApp", "Société", "Chantier e
 <label><input type="checkbox" name="actif" value="1"${f.actif ? " checked" : ""}> Actif</label>
 <p><button type="submit">Enregistrer</button> ${edit ? '<a class="btn sec" href="/admin/utilisateurs">Annuler</a>' : ""}</p>
 <p class="muet">Un numéro inconnu n'enregistre rien dans Serge : chaque chef de chantier doit avoir son portable ici. Les chefs de chantier n'ont pas accès au site.</p>
-</form></div>`,
+</form></div>
+<div class="carte"><h2>Import CSV</h2>
+<p class="muet">Colonnes : nom ; role (admin, conducteur, chef ou lecture) ; email ; portable ; societe (ETB ou Hestia) ; langue (fr, es, pt…) ; chantier (code ou nom, pour le chantier en cours d'un chef, facultatif). Une personne déjà connue (même mail ou même portable) est mise à jour. <a href="/admin/utilisateurs/modele.csv">Télécharger le modèle</a></p>
+<form class="f" method="post" action="/admin/utilisateurs/import" enctype="multipart/form-data"><input type="file" name="fichier" accept=".csv,text/csv" required>
+<p><button type="submit">Importer</button></p></form></div>`,
   );
 });
 
@@ -128,6 +132,69 @@ routesAdmin.post("/admin/utilisateurs", async (c) => {
     return c.text("Mail ou portable déjà utilisé par une autre personne.", 400);
   }
   return c.redirect("/admin/utilisateurs");
+});
+
+routesAdmin.get("/admin/utilisateurs/modele.csv", (c) => {
+  const u = exigerAdmin(c);
+  if (u instanceof Response) return u;
+  return new Response(MODELE_CSV_UTILISATEURS, { headers: { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="utilisateurs-modele.csv"' } });
+});
+
+routesAdmin.post("/admin/utilisateurs/import", async (c) => {
+  const u = exigerAdmin(c);
+  if (u instanceof Response) return u;
+  const b = await c.req.parseBody();
+  const fichier = b.fichier;
+  if (!(fichier instanceof File)) return c.text("Fichier manquant", 400);
+  const db = c.env.DB;
+  const chantiers = await chantiersOuverts(db);
+  const erreurs: string[] = [];
+  let n = 0;
+  for (const l of lireCsv(await fichier.text())) {
+    const nom = (l.nom ?? "").trim();
+    const r = normaliser(l.role ?? l.fonction ?? "chef");
+    const role = /admin/.test(r) ? "admin" : /conduc/.test(r) ? "conducteur" : /lecture|bureau/.test(r) ? "lecture" : "chef";
+    const email = (l.email ?? l.mail ?? "").trim().toLowerCase() || null;
+    const portable = normaliserPortable(l.portable ?? l.telephone ?? l.tel ?? "");
+    if (!nom) {
+      erreurs.push(`Ligne sans nom : ${esc(JSON.stringify(l))}`);
+      continue;
+    }
+    if (role === "chef" && !portable) erreurs.push(`${esc(nom)} : pas de portable, Serge ne le reconnaîtra pas sur WhatsApp`);
+    if (role !== "chef" && !email) erreurs.push(`${esc(nom)} : pas de mail, il ne pourra pas se connecter au site`);
+    const societe = /hestia/i.test(l.societe ?? "") ? "Hestia" : "ETB";
+    const langue = (l.langue ?? "").trim().toLowerCase() || "fr";
+    try {
+      const ex = await db
+        .prepare("SELECT id FROM utilisateurs WHERE (email IS NOT NULL AND lower(email)=?) OR (portable IS NOT NULL AND portable=?)")
+        .bind(email ?? "", portable ?? "")
+        .first<{ id: number }>();
+      let uid: number;
+      if (ex) {
+        uid = ex.id;
+        await db.prepare("UPDATE utilisateurs SET nom=?, email=COALESCE(?, email), portable=COALESCE(?, portable), role=?, societe=?, langue=?, actif=1 WHERE id=?")
+          .bind(nom, email, portable, role, societe, langue, uid).run();
+      } else {
+        uid = (await db.prepare("INSERT INTO utilisateurs (nom, email, portable, role, societe, langue) VALUES (?,?,?,?,?,?) RETURNING id")
+          .bind(nom, email, portable, role, societe, langue).first<{ id: number }>())!.id;
+      }
+      const ch = (l.chantier ?? "").trim();
+      if (ch) {
+        const trouve = chantiers.find((x) => x.code.toLowerCase() === ch.toLowerCase()) ?? chantiers.find((x) => normaliser(x.nom) === normaliser(ch));
+        if (trouve) await affecter(db, uid, trouve.id);
+        else erreurs.push(`${esc(nom)} : chantier « ${esc(ch)} » inconnu (importer les chantiers d'abord)`);
+      }
+      n++;
+    } catch {
+      erreurs.push(`${esc(nom)} : mail ou portable déjà utilisé par une autre personne`);
+    }
+  }
+  await journaliser(db, u.id, "utilisateurs_importes", null, { n });
+  return rendu(
+    c,
+    "Import",
+    `<h1>Import des utilisateurs</h1><div class="ok">${n} personne(s) importée(s) ou mise(s) à jour.</div>${erreurs.map((e) => `<div class="alerte">${e}</div>`).join("")}<p><a class="btn" href="/admin/utilisateurs">Retour</a></p>`,
+  );
 });
 
 // ---------- Chantiers ----------

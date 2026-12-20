@@ -110,7 +110,7 @@ Sur [console.anthropic.com](https://console.anthropic.com) : créez une clé, et
 ### 3.6 Première connexion et listes
 
 1. Ouvrez le site, saisissez votre adresse, recopiez le code reçu par mail (valable 10 minutes).
-2. **Administration › Utilisateurs** : ajoutez les conducteurs (mail + portable) et les chefs de chantier (portable ; le mail est facultatif, ils n'ont pas accès au site). Le portable doit être celui de WhatsApp : c'est lui qui identifie la personne dans le groupe.
+2. **Administration › Utilisateurs** : ajoutez les conducteurs (mail + portable) et les chefs de chantier (portable ; le mail est facultatif, ils n'ont pas accès au site), une par une ou par **import CSV** (colonnes `nom;role;email;portable;societe;langue;chantier`, modèle téléchargeable sur la page). Le portable doit être celui de WhatsApp : c'est lui qui identifie la personne dans le groupe.
 3. **Administration › Chantiers › Importer un CSV** : export de PILOT, colonnes `code;nom;adresse;societe;conducteur;statut` (le conducteur par son mail ou son nom). Un modèle est téléchargeable sur la page.
 4. **Catalogue** : les fiches se créent aussi toutes seules quand Serge voit du matériel inconnu (« fiche à confirmer »). Saisissez les **tarifs de location interne** (€/jour ou €/semaine) pour voir le coût par chantier.
 5. **Dépôt › Photos de référence** : 3 ou 4 photos du dépôt, pour que l'IA reconnaisse quand une photo est prise au dépôt.
@@ -215,7 +215,7 @@ Quand Serge a un vrai doute (chantier inconnu), il pose une question qui se rép
   - `src/lib/cron.ts`, `recap.ts` : tâches planifiées (toutes les 15 minutes, heure de Paris).
   - `src/routes/` : pages du site et API du robot (`/api/bot/*`, protégée par la clé du robot).
 - **Robot** : `robot/serge-robot.mjs` (Node.js, bibliothèque libre Baileys). Toute la partie WhatsApp est dans ce seul fichier : on pourra la remplacer par l'API officielle de Meta sans toucher au site. Le site embarque le robot (`npm run deploy` exécute `scripts/paquet-robot.mjs`), et le serveur du robot le télécharge chaque nuit.
-- **Tests** : `npm test` (40 tests : règles de stock, site, Serge sur WhatsApp avec une IA simulée, tâches planifiées). `npm run typecheck` pour TypeScript.
+- **Tests** : `npm test` (41 tests : règles de stock, site, Serge sur WhatsApp avec une IA simulée, tâches planifiées). `npm run typecheck` pour TypeScript.
 - **Démonstration** : `npx wrangler dev --var ENVIRONNEMENT:demo` (après `npx wrangler login`), puis connexion avec `demo@exemple.fr` ; le code s'affiche à l'écran. Les données fictives sont dans `src/lib/demo.ts`.
 - **Déploiement manuel** : `npx wrangler login` puis `node scripts/preparer-cloudflare.mjs && npm run deploy`.
 - Le journal des choix faits pendant la construction est dans [`JOURNAL.md`](JOURNAL.md).

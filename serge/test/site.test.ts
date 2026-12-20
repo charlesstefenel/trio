@@ -110,3 +110,28 @@ describe("site", () => {
     expect(r2.status).toBe(200);
   });
 });
+
+describe("import des utilisateurs", () => {
+  beforeEach(baseNeuve);
+  it("crée et met à jour par mail ou portable, affecte les chefs", async () => {
+    const c = await connexion("admin@exemple.fr");
+    const ch = await chantier("24-015", "Résidence Reverso");
+    const envoyer = async (csv: string) => {
+      const fd = new FormData();
+      fd.append("fichier", new File([csv], "u.csv", { type: "text/csv" }));
+      return (await req("/admin/utilisateurs/import", { method: "POST", body: fd, cookie: c })).text();
+    };
+    const t = await envoyer("Nom;Rôle;Email;Portable;Société;Langue;Chantier\nThomas Martin;Conducteur de travaux;thomas@exemple.fr;06 12 34 56 78;ETB;fr;\nPablo Esteve;chef de chantier;;+34 612 345 678;Hestia;es;24-015\nSans Numéro;chef;;;;;\n");
+    expect(t).toContain("3 personne(s)");
+    expect(t).toContain("Sans Numéro : pas de portable");
+    const p = await E.DB.prepare("SELECT * FROM utilisateurs WHERE nom='Pablo Esteve'").first<any>();
+    expect(p.portable).toBe("34612345678");
+    expect(p.role).toBe("chef");
+    expect(p.societe).toBe("Hestia");
+    const a = await E.DB.prepare("SELECT chantier_id FROM affectations WHERE utilisateur_id=? AND jusqua IS NULL").bind(p.id).first<any>();
+    expect(a.chantier_id).toBe(ch);
+    await envoyer("nom;role;email;portable\nThomas M.;conducteur;THOMAS@exemple.fr;\n");
+    const th = (await E.DB.prepare("SELECT nom, portable FROM utilisateurs WHERE email='thomas@exemple.fr'").all<any>()).results;
+    expect(th).toEqual([{ nom: "Thomas M.", portable: "33612345678" }]);
+  });
+});
