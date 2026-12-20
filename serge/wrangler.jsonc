@@ -1,0 +1,22 @@
+{
+  // Configuration Cloudflare de Serge (site + API).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "serge-materiel",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "serge", "database_id": "local-serge" }
+  ],
+  "r2_buckets": [
+    { "binding": "R2", "bucket_name": "serge-photos" }
+  ],
+  "ai": { "binding": "AI" },
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "vars": {
+    "ENVIRONNEMENT": "production"
+  }
+  // Secrets (jamais dans le dépôt) : ANTHROPIC_API_KEY, BREVO_API_KEY, ADMIN_EMAILS
+}

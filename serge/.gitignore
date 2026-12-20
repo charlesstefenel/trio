@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+.dev.vars
+robot/node_modules/
+robot/session/
+robot/.env
+*.log
